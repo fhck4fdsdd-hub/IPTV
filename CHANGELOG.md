@@ -1,3 +1,14 @@
+# NightWave IPTV 0.9.0
+
+- Beim Start zeichnet sich das NightWave-Logo auf dunklem Hintergrund. Bei längeren Importen erscheint nach vier Sekunden „Abbrechen“.
+- Sender lange drücken und in den Details „Sender sperren“ oder „Kategorie sperren“ wählen. Beim ersten Mal eine vier- bis achtstellige PIN festlegen und bestätigen.
+- Unter „Mehr → Senderschutz · PIN“ lässt sich die PIN ändern oder der Schutz mit der bisherigen PIN entfernen. Es gibt keine PIN-Wiederherstellung.
+- Der Schutz gilt lokal für die Wiedergabe in NightWave, einschließlich Vorschau und Senderwechsel. Sendernamen und Programm bleiben sichtbar. Die Sperren beziehen sich auf Sender-IDs oder Kategorienamen. Nach Änderungen des Anbieters prüfen. Das Löschen der App-Daten entfernt auch die Sperren.
+- Unter „Mehr → Wiedergabe“ stehen drei Pufferprofile, bevorzugte Audio- und Untertitelsprachen und die automatische Folgenwiedergabe zur Wahl.
+- Das Zahnrad im Vollbild öffnet die aktuelle Wiedergabeliste und einen Schlaf-Timer, der die Wiedergabe nach 15 bis 90 Minuten pausiert.
+
+14 Robolectric-Tests und fünf Java-Regressionstests bestanden. Tests mit realen IPTV-Quellen auf Android TV und Smartphone stehen aus.
+
 # NightWave IPTV 0.8.0
 
 - Das Logo und die obere Navigation entfallen. Links am Zeilenanfang oder die Menütaste öffnet die Seitenleiste. Auf dem Smartphone gibt es dafür die Schaltfläche „Menü“.

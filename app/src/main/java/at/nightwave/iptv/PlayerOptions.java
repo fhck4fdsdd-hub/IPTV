@@ -38,11 +38,17 @@ final class PlayerOptions {
             lp.width=w;lp.height=h;lp.gravity=Gravity.CENTER;video.setLayoutParams(lp);
         }
     }
-    void dismiss(){if(dialog!=null)dialog.dismiss();}
-    void open(ExoPlayer player,Runnable external){
+    private final android.os.Handler clock=new android.os.Handler(android.os.Looper.getMainLooper());
+    private long sleepAt;
+    void dismiss(){
+        if(dialog!=null)dialog.dismiss();
+        clock.removeCallbacksAndMessages(null);sleepAt=0;
+    }
+    void open(ExoPlayer player,Runnable external,Runnable queue){
         if(player==null)return;
         show("Wiedergabe",new String[]{"Bildformat   ·   "+FORMATS[format],"Audiospur","Untertitel",
-            "Videoqualität","Stream-Informationen","Extern öffnen","Geschwindigkeit"},-1,n->{
+            "Videoqualität","Stream-Informationen","Extern öffnen","Geschwindigkeit",
+            "Sender und Folgen","Schlaf-Timer"+(sleepAt>0?"  ·  "+Math.max(1,(sleepAt-android.os.SystemClock.uptimeMillis()+59999)/60000)+" Min.":""),"Wiedergabe-Standards"},-1,n->{
             if(n==0)show("Bildformat",FORMATS,format,i->{
                 format=i;preferences.edit().putInt("format",i).apply();
                 View parent=(View)video.getParent();apply(true,parent.getWidth(),parent.getHeight());
@@ -57,6 +63,18 @@ final class PlayerOptions {
                 show("Stream-Informationen",new String[]{image,audio,"Puffer   ·   "+player.getTotalBufferedDuration()/1000+" s"},-1,i->{});
             }
             if(n==5)external.run();
+            if(n==7)queue.run();
+            if(n==8)show("Wiedergabe pausieren",new String[]{"Aus","15 Minuten","30 Minuten","45 Minuten","60 Minuten","90 Minuten"},-1,i->{
+                clock.removeCallbacksAndMessages(null);
+                int minutes=new int[]{0,15,30,45,60,90}[i];
+                sleepAt=0;
+                if(minutes>0){
+                    sleepAt=android.os.SystemClock.uptimeMillis()+minutes*60000L;
+                    clock.postAtTime(()->{sleepAt=0;player.pause();},sleepAt);
+                }
+                Toast.makeText(host,minutes==0?"Timer aus":"Pause in "+minutes+" Minuten",Toast.LENGTH_SHORT).show();
+            });
+            if(n==9)PlayerPreferences.show(host);
             if(n==6){
                 float[] speeds={.75f,1f,1.25f,1.5f,2f};
                 int chosen=-1;

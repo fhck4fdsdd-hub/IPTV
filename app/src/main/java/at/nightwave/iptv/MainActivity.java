@@ -33,6 +33,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService guideWorker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private PairingServer pairing; private AlertDialog pairDialog; private Future<?> importTask; private Network.ImportSession importSession;
+    ChannelLock locks;
     private Store store; private CatalogCache catalogCache; private final ExecutorService cacheWorker=Executors.newSingleThreadExecutor();
     private long catalogTimestamp=0; private String cacheStatus="";
     private Provider provider; private Content.Catalog catalog=new Content.Catalog();
@@ -64,8 +65,10 @@ public final class MainActivity extends Activity {
         super.onCreate(b);
         tv=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_TYPE_MASK)==Configuration.UI_MODE_TYPE_TELEVISION;
         getWindow().getDecorView().setBackgroundColor(BG);
+        locks=new ChannelLock(this);
         store=new Store(this);catalogCache=new CatalogCache(this);provider=store.provider();
         if(provider==null)showSetup(false);else restoreOrLoad(provider);
+        if(b==null && !loading){showIntro();finishIntro();}
     }
     @Override protected void onResume() {
         super.onResume();
@@ -84,7 +87,7 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onStop() {
         if(stage!=null)stage.close();
-        closePairing(true);super.onStop();
+        locks.dismiss();closePairing(true);super.onStop();
     }
     @Override protected void onDestroy() { generation++;closePairing(true);cancelImport();guideWorker.shutdownNow();worker.shutdownNow();cacheWorker.shutdown();super.onDestroy(); }
     void cancelImport(){if(importSession!=null){importSession.cancel();importSession=null;}if(importTask!=null){importTask.cancel(true);importTask=null;}}
@@ -95,11 +98,47 @@ public final class MainActivity extends Activity {
         tab="Start";category="Alle";query="";
         focusMemory.clear();scrollMemory.clear();shownMemory.clear();
     }
+    private Intro intro;
+    private void showIntro(){
+        if(intro!=null)return;
+        intro=new Intro(this,true);
+        FrameLayout layer=new FrameLayout(this);
+        layer.addView(intro);
+        ((ViewGroup)getWindow().getDecorView()).addView(layer,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void finishIntro(){
+        Intro current=intro;
+        if(current==null)return;
+        current.postDelayed(()->{
+            if(current!=intro || loading || isDestroyed())return;
+            intro=null;
+            View layer=(View)current.getParent();
+            if(layer==null)return;
+            layer.animate().alpha(0).setDuration(220).withEndAction(()->{
+                if(layer.getParent() instanceof ViewGroup)((ViewGroup)layer.getParent()).removeView(layer);
+            }).start();
+        },current.remaining());
+    }
+    private void loadingScreen(){
+        showIntro();
+        shell(false);
+        TextView cancel=button("Abbrechen",this::onBackPressed,false);
+        cancel.setAlpha(0f);cancel.setVisibility(View.INVISIBLE);
+        Intro screen=intro;
+        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
+        params.bottomMargin=dp(28);
+        ViewGroup layer=(ViewGroup)screen.getParent();
+        layer.removeViews(1,layer.getChildCount()-1);
+        layer.addView(cancel,params);
+        cancel.postDelayed(()->{
+            if(screen==intro && loading){
+                cancel.setVisibility(View.VISIBLE);cancel.animate().alpha(1).setDuration(200);cancel.requestFocus();
+            }
+        },4000);
+    }
     void restoreOrLoad(Provider candidate){
         cancelImport();final int request=++generation;loading=true;setup=false;detail=false;
-        shell(false);heading("NightWave wird gestartet","Gespeicherte Inhalte werden geöffnet …");
-        ProgressBar bar=new ProgressBar(this);add(body,bar,40,40,14);
-        add(body,button("Abbrechen",()->{generation++;cancelImport();loading=false;showSetup(true);},false),-2,-2,0);
+        loadingScreen();
         importTask=cacheWorker.submit(()->{
             CatalogCodec.Snapshot snapshot=null;Prepared ready=null;
             try{
@@ -249,6 +288,7 @@ public final class MainActivity extends Activity {
             if(name.equals("Mehr"))showMenu();else select(name);
         });
         setContentView(nav?menu:stage);
+        if(!loading)finishIntro();
         if(nav && tv && initialMenu){
             SideMenu current=menu;
             current.post(()->{if(current==menu && current.isAttachedToWindow()){
@@ -257,9 +297,13 @@ public final class MainActivity extends Activity {
         }
     }
     void showMenu() {
-        String[] options={"Weiter ansehen","Inhalte aktualisieren","Einstellungen"};
+        String[] options={"Weiter ansehen","Inhalte aktualisieren","Einstellungen","Senderschutz · PIN","Wiedergabe"};
         new AlertDialog.Builder(this).setTitle("NightWave").setItems(options,(d,n)->{
             if(n==0)select("Weiter ansehen");else if(n==1&&provider!=null)load(provider,false);else if(n==2)showSetup(true);
+            else if(n==3){
+                if(stage!=null)stage.close();
+                locks.manage(()->{toast("Senderschutz aktualisiert");render();});
+            }else if(n==4)PlayerPreferences.show(this);
         }).show();
     }
     void heading(String title,String sub) {add(body,text(title,tv?30:27,TEXT,true),-1,-2,6);if(!sub.isEmpty())add(body,text(sub,15,MUTED,false),-1,-2,18);}
@@ -358,29 +402,10 @@ public final class MainActivity extends Activity {
         }
     }
     void load(Provider candidate,boolean save) {
-        cancelImport();final int request=++generation;loading=true;setup=false;detail=false;shell(false);
-        heading("Inhalte werden geladen","Große Senderlisten können einige Minuten benötigen.");
-        TextView status=text("Verbindung wird vorbereitet …",18,TEXT,true);add(body,status,-1,-2,12);
-        ProgressBar bar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);bar.setIndeterminate(true);bar.setMax(1000);add(body,bar,-1,12,16);
-        TextView elapsed=text("Seit 0 Sekunden",14,MUTED,false);add(body,elapsed,-1,-2,18);
-        message(candidate.type==Provider.Type.M3U_FILE?"Du kannst den Import jederzeit abbrechen.":"Die App wartet jetzt bis zu drei Minuten auf eine Serverantwort oder weitere Daten. Bei einem Verbindungs-Timeout wird einmal automatisch erneut versucht.");
-        final long started=SystemClock.elapsedRealtime();
-        final long[] received={0},total={-1};
-        Runnable ticker=new Runnable(){@Override public void run(){
-            if(request!=generation||!loading||isFinishing())return;
-            long seconds=(SystemClock.elapsedRealtime()-started)/1000;
-            String time=seconds>=60?(seconds/60)+" Min. "+(seconds%60)+" Sek.":seconds+" Sek.";
-            String data=received[0]>0?String.format(Locale.GERMAN," · %.1f MiB empfangen",received[0]/1048576d):"";
-            elapsed.setText("Seit "+time+data);ui.postDelayed(this,1000);
-        }};
-        ui.post(ticker);
-        Network.ImportSession session=new Network.ImportSession((phase,bytes,length)->ui.post(()->{if(request==generation&&loading&&!isFinishing()){
-            status.setText(phase);received[0]=bytes;total[0]=length;
-            boolean known=length>0&&bytes>0;bar.setIndeterminate(!known);
-            if(known)bar.setProgress((int)Math.min(1000,bytes*1000d/length));
-        }}));
+        cancelImport();final int request=++generation;loading=true;setup=false;detail=false;
+        loadingScreen();
+        Network.ImportSession session=new Network.ImportSession((phase,bytes,length)->{});
         importSession=session;
-        add(body,button("Abbrechen",()->{generation++;cancelImport();loading=false;if(provider!=null&&!items.isEmpty())render();else showSetup(provider!=null);},false),-2,-2,0);
         importTask=worker.submit(()->{
             try {
                 Content.Catalog result=candidate.load(this,session);session.check();
@@ -574,8 +599,8 @@ public final class MainActivity extends Activity {
         List<Content> source=kind(k);
         if(k!=Content.Kind.MOVIE){drawLibrary(k,groupsOf(source),source);return;}
         LinearLayout target=body;
-        ProgressBar loadingBar=new ProgressBar(this);
-        add(body,loadingBar,36,36,6);
+        Intro loadingBar=new Intro(this,false);
+        add(body,loadingBar,-1,52,6);
         int mode=sortMode("movies");
         worker.execute(()->{
             LibraryOrder.sort(source,mode);
@@ -875,7 +900,7 @@ public final class MainActivity extends Activity {
         logo.addView(im,new FrameLayout.LayoutParams(-1,-1));Art.load(im,i.image,dp(128),dp(72));
         r.addView(logo,new LinearLayout.LayoutParams(dp(tv?92:68),dp(tv?60:50)));
         LinearLayout words=vertical();words.setPadding(dp(18),0,dp(10),0);
-        TextView name=text(i.title,tv?17:16,TEXT,true);name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);words.addView(name);
+        TextView name=text((locks.locked(i)?"🔒  ":"")+i.title,tv?17:16,TEXT,true);name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);words.addView(name);
         TextView group=text(i.group,13,MUTED,false);group.setMaxLines(1);group.setEllipsize(TextUtils.TruncateAt.END);words.addView(group);
         if(section.equals("live")){
             TextView epg=new TextView(this){
@@ -1022,6 +1047,14 @@ public final class MainActivity extends Activity {
         }
         TextView fav=button(store.favorite(i.key())?"★  Aus Favoriten entfernen":"☆  Zu Favoriten",()->{store.favorite(i.key(),!store.favorite(i.key()));drawDetail(i,d,status);},false);
         fav.setTag("f:detail:fav");beside(actions,fav,-2,-2);
+        if(live){
+            for(boolean group:new boolean[]{false,true}){
+                String label=(group?"Kategorie":"Sender")+(locks.marked(i,group)?" entsperren":" sperren");
+                TextView lock=button(label,()->locks.toggle(i,group,()->drawDetail(i,d,status)),false);
+                lock.setTag(group?"f:lock:group":"f:lock:channel");
+                beside(actions,lock,-2,-2);
+            }
+        }
         if(primary==null)primary="f:detail:fav";
         HorizontalScrollView actionScroll=new HorizontalScrollView(this);actionScroll.setHorizontalScrollBarEnabled(false);open(actionScroll);
         actionScroll.addView(actions);info.addView(actionScroll);
@@ -1102,7 +1135,7 @@ public final class MainActivity extends Activity {
         });
     }
     void showPrograms(Content item) {
-        final int request=generation;ProgressDialog dialog=new ProgressDialog(this);dialog.setMessage("Programm wird geladen …");dialog.setCancelable(true);dialog.show();
+        final int request=generation;AlertDialog dialog=new AlertDialog.Builder(this).setMessage("Programm wird geladen …").setCancelable(true).show();
         worker.execute(()->{
             List<Content.Program> p;try{p=provider.programs(item,catalog.epgUrl);}catch(Exception e){p=Collections.emptyList();}
             final List<Content.Program> result=p;
@@ -1120,14 +1153,14 @@ public final class MainActivity extends Activity {
         // Keep queue in-process; single-item intent fallback for Android process recreation.
         PlayerActivity.setQueue(list,index);
         if(item.kind==Content.Kind.EPISODE&&displayedDetail!=null&&displayedDetail.kind==Content.Kind.SERIES)intent.putExtra("seriesKey",displayedDetail.key());
-        intent.putExtra("url",item.url).putExtra("key",item.key()).putExtra("title",item.title).putExtra("live",item.kind==Content.Kind.LIVE);
+        intent.putExtra("group",item.group).putExtra("url",item.url).putExtra("key",item.key()).putExtra("title",item.title).putExtra("live",item.kind==Content.Kind.LIVE);
         startActivity(intent);
     }
     @Override public void onBackPressed() {
         if(menu!=null && menu.close())return;
         if(stage!=null && stage.back())return;
         generation++;
-        if(loading){cancelImport();loading=false;showSetup(provider!=null);}
+        if(loading){cancelImport();loading=false;if(provider!=null&&!items.isEmpty())render();else showSetup(provider!=null);}
         else if(setup&&provider!=null&&!items.isEmpty())render();
         else if(detail){detail=false;render();}
         else if(!setup&&!"Alle".equals(category)&&(tab.equals("Filme")||tab.equals("Serien")||tab.equals("Live-TV")))switchCategory("Alle",null);

@@ -168,6 +168,72 @@ public class PlaybackTest {
         assertTrue(d.isShowing());
         d.dismiss();
     }
+    private static Content live(String id){
+        return new Content(Content.Kind.LIVE,id,id,"Group","","http://127.0.0.1:1/"+id+".ts","","","","","",0,0);
+    }
+    private static <T> T child(View v,Class<T> cls){
+        if(cls.isInstance(v))return cls.cast(v);
+        if(v instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)v;
+            for(int i=0;i<group.getChildCount();i++){
+                T found=child(group.getChildAt(i),cls);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+    private android.app.AlertDialog dialog(){
+        return (android.app.AlertDialog)org.robolectric.shadows.ShadowDialog.getLatestDialog();
+    }
+    private void enter(String pin){
+        android.app.AlertDialog d=dialog();
+        assertTrue(d.isShowing());
+        EditText field=child(d.getWindow().getDecorView(),EditText.class);
+        field.setText(pin);
+        d.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+    }
+    private void awaitPin() throws Exception {
+        android.app.AlertDialog d=dialog();
+        for(int i=0;i<500 && d.isShowing() && !d.getButton(-1).isEnabled();i++){
+            Thread.sleep(10);advance(10);
+        }
+        assertTrue(!d.isShowing() || d.getButton(-1).isEnabled());
+    }
+    private void lock(boolean group)throws Exception{
+        controller.get().locks.toggle(live("two"),group,()->{});
+        enter("1827");enter("1827");awaitPin();
+        assertTrue(controller.get().locks.locked(live("two")));
+    }
+    @Test public void pinGuardsPreviewAndDoesNotPersistUnlock()throws Exception{
+        lock(false);
+        second.performClick();
+        assertFalse(stage.active());
+        enter("1919");awaitPin();assertFalse(stage.active());
+        enter("1827");awaitPin();assertTrue(stage.active());
+        stage.close();
+        second.performClick();assertFalse(stage.active());
+        dialog().cancel();assertFalse(stage.active());
+    }
+    @Test public void remoteCannotSkipPin()throws Exception{
+        lock(false);
+        first.performClick();first.performClick();layoutStage();
+        Playback p=(Playback)stage.getChildAt(1);
+        p.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_CHANNEL_UP));
+        assertEquals("one",p.item().id);
+        dialog().cancel();
+        assertEquals("one",p.item().id);
+    }
+    @Test public void categoryLockIncludesOtherChannels()throws Exception{
+        lock(true);
+        assertTrue(controller.get().locks.locked(live("one")));
+        first.performClick();assertFalse(stage.active());dialog().cancel();
+    }
+    @Test public void introExitsWithoutLeavingAnOverlay(){
+        View decor=controller.get().getWindow().getDecorView();
+        assertNotNull(child(decor,Intro.class));
+        advance(2000);
+        assertNull(child(decor,Intro.class));
+    }
     @Test public void rapidSwitchReleasesOldSurface(){
         for(int i=0;i<6;i++){
             PlayerView old=stage.findViewById(R.id.video);

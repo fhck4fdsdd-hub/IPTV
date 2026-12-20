@@ -25,7 +25,8 @@ final class Playback extends FrameLayout {
     private final PlayerOptions options;
     private final PlayerControlView controls;
     private final FrameLayout chrome;
-    private final ProgressBar spinner;
+    private final Intro spinner;
+    final ChannelLock locks;
     private final TextView title, subtitle, prev, next, retry;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private ExoPlayer player;
@@ -41,6 +42,7 @@ final class Playback extends FrameLayout {
 
     Playback(Activity a,List<Content> items,int start,String series,Runnable exit){
         super(a);
+        locks=new ChannelLock(a);
         host=a; store=new Store(a); queue=items; index=start; seriesKey=series; back=exit;
         setBackgroundColor(Color.BLACK);
         setFocusable(true);
@@ -57,7 +59,7 @@ final class Playback extends FrameLayout {
         controls.setShowTimeoutMs(0);
         controls.show();
         View gear=controls.findViewById(androidx.media3.ui.R.id.exo_settings);
-        if(gear!=null)gear.setOnClickListener(v->options.open(player,this::externalPlayer));
+        if(gear!=null)gear.setOnClickListener(v->options.open(player,this::externalPlayer,this::showQueue));
         View fade=new View(a);
         fade.setBackground(new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
@@ -91,12 +93,12 @@ final class Playback extends FrameLayout {
         LinearLayout.LayoutParams gap=new LinearLayout.LayoutParams(-2,-2);
         gap.setMargins(dp(6),0,dp(6),0);
         bar.addView(next,gap);
-        TextView settings=button("⚙",()->options.open(player,this::externalPlayer));
+        TextView settings=button("⚙",()->options.open(player,this::externalPlayer,this::showQueue));
         settings.setContentDescription("Einstellungen für Bild, Ton und Untertitel");
         bar.addView(settings);
         chrome.addView(bar,new LayoutParams(-1,-2,Gravity.TOP));
-        spinner=new ProgressBar(a);
-        addView(spinner,new LayoutParams(dp(34),dp(34),Gravity.CENTER));
+        spinner=new Intro(a,false);
+        addView(spinner,new LayoutParams(dp(56),dp(56),Gravity.CENTER));
         retry=button("Stream nicht verfügbar · Erneut versuchen",()->start(position,true));
         addView(retry,new LayoutParams(-2,-2,Gravity.CENTER));
         retry.setVisibility(GONE);
@@ -233,7 +235,7 @@ final class Playback extends FrameLayout {
     void start(long offset,boolean play){
         position=offset;resumePlay=play;
         if(player==null){
-            player=new ExoPlayer.Builder(host).build();
+            player=PlayerPreferences.build(host);
             video.setPlayer(player); controls.setPlayer(player);
             player.setAudioAttributes(AudioAttributes.DEFAULT,true);
             player.setHandleAudioBecomingNoisy(true);
@@ -245,7 +247,7 @@ final class Playback extends FrameLayout {
                     if(events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) && source.getPlaybackState()==Player.STATE_ENDED){
                         saveProgress();
                         int ended=index;
-                        if(item().kind==Content.Kind.EPISODE)handler.post(()->{
+                        if(item().kind==Content.Kind.EPISODE && PlayerPreferences.autoNext(host))handler.post(()->{
                             if(player==source && index==ended && source.getPlaybackState()==Player.STATE_ENDED)switchItem(ended+1);
                         });
                     }
@@ -267,7 +269,7 @@ final class Playback extends FrameLayout {
         update();if(full)reveal();
     }
     void stop(){
-        options.dismiss();
+        locks.dismiss();options.dismiss();
         if(player==null)return;
         saveProgress();position=position();resumePlay=playing();
         ExoPlayer old=player;player=null;
@@ -279,8 +281,22 @@ final class Playback extends FrameLayout {
     private void switchItem(int target){
         if(target<0 || target>=queue.size() || player==null)return;
         if(!Network.webUrl(queue.get(target).url))return;
-        saveProgress();index=target;start(-1,true);
-        if(onChannelChanged!=null)onChannelChanged.accept(item());
+        if(index==target)return;
+        ExoPlayer current=player;
+        locks.allow(queue.get(target),()->{
+            if(player!=current)return;
+            saveProgress();index=target;start(-1,true);
+            if(onChannelChanged!=null)onChannelChanged.accept(item());
+        },()->{});
+    }
+    private void showQueue(){
+        String[] names=new String[queue.size()];
+        for(int n=0;n<names.length;n++)names[n]=queue.get(n).title;
+        AlertDialog choices=new AlertDialog.Builder(host)
+            .setTitle(item().kind==Content.Kind.LIVE?"Sender":"Wiedergabeliste")
+            .setSingleChoiceItems(names,index,(dialog,n)->{dialog.dismiss();switchItem(n);})
+            .setNegativeButton("Schließen",null).show();
+        choices.getListView().setSelection(index);
     }
     private void externalPlayer(){
         if(queue==null||queue.isEmpty()||!Network.webUrl(queue.get(index).url))return;

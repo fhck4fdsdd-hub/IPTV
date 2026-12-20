@@ -109,6 +109,11 @@ final class LiveStage extends FrameLayout {
         if(session!=null && item==session.item()){expand();return;}
         close();
         if(!Network.webUrl(item.url)){host.toast("Keine gültige Stream-Adresse vorhanden.");return;}
+        host.locks.allow(item,()->{
+            if(row.isAttachedToWindow() && isShown())begin(row,item);
+        },()->{});
+    }
+    private void begin(View row,Content item){
         host.hideKeyboard();
         selected=row;
         panel.setVisibility(VISIBLE);
