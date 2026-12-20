@@ -1,0 +1,62 @@
+package at.nightwave.iptv;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.security.keystore.KeyGenParameterSpec;
+import android.security.keystore.KeyProperties;
+import android.util.Base64;
+import org.json.JSONObject;
+import javax.crypto.*;
+import javax.crypto.spec.GCMParameterSpec;
+import java.security.*;
+import java.nio.charset.StandardCharsets;
+
+final class Store {
+    private static final String ALIAS="NightWaveProviderKey";
+    final SharedPreferences p;
+    Store(Context c) { p=c.getSharedPreferences("nightwave",Context.MODE_PRIVATE); }
+    private SecretKey key() throws Exception {
+        KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null);
+        if(ks.containsAlias(ALIAS)) return (SecretKey)ks.getKey(ALIAS,null);
+        KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
+        kg.init(new KeyGenParameterSpec.Builder(ALIAS,KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
+        return kg.generateKey();
+    }
+    void saveProvider(Provider provider,boolean reset) throws Exception {
+        Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,key());
+        byte[] data=c.doFinal(provider.json().toString().getBytes(StandardCharsets.UTF_8));
+        String iv=Base64.encodeToString(c.getIV(),Base64.NO_WRAP);
+        String enc=Base64.encodeToString(data,Base64.NO_WRAP);
+        SharedPreferences.Editor editor=p.edit();
+        if(reset) editor.clear();
+        if(!editor.putString("provider",iv+":"+enc).commit()) throw new IllegalStateException("Zugang konnte nicht gespeichert werden.");
+    }
+    Provider provider() {
+        try {
+            String[] parts=p.getString("provider","").split(":"); if(parts.length!=2) return null;
+            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.DEFAULT)));
+            return Provider.from(new JSONObject(new String(c.doFinal(Base64.decode(parts[1],Base64.DEFAULT)),StandardCharsets.UTF_8)));
+        } catch(Exception e) { return null; }
+    }
+    void clearProvider() { p.edit().clear().apply(); }
+    static String hash(String s) {
+        try { byte[] b=MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)); char[] out=new char[b.length*2];String hex="0123456789abcdef";for(int i=0;i<b.length;i++){out[i*2]=hex.charAt((b[i]&255)>>>4);out[i*2+1]=hex.charAt(b[i]&15);}return new String(out); }
+        catch(Exception ignored) { return Integer.toHexString(s.hashCode()); }
+    }
+    String key(String prefix,String id) { return prefix+hash(id); }
+    boolean hasFavorites() { for(java.util.Map.Entry<String,?> entry:p.getAll().entrySet())if(entry.getKey().startsWith("fav_")&&Boolean.TRUE.equals(entry.getValue()))return true;return false; }
+    boolean hasProgress() { for(java.util.Map.Entry<String,?> entry:p.getAll().entrySet()){String k=entry.getKey();if(k.startsWith("pos_")&&entry.getValue() instanceof Long&&(Long)entry.getValue()>0)return true;if(k.startsWith("series_")&&Boolean.TRUE.equals(entry.getValue()))return true;}return false;}
+    boolean favorite(String id) { return p.getBoolean(key("fav_",id),false); }
+    void favorite(String id,boolean yes) { p.edit().putBoolean(key("fav_",id),yes).apply(); }
+    boolean seriesProgress(String id) { return p.getBoolean(key("series_",id),false); }
+    void seriesProgress(String id,boolean yes) { p.edit().putBoolean(key("series_",id),yes).apply(); }
+    long position(String id) { return p.getLong(key("pos_",id),0); }
+    long duration(String id) { return p.getLong(key("dur_",id),0); }
+    void progress(String id,long position,long duration) {
+        if(duration<=0) return;
+        long value=(position>=duration-10000 || position<=3000)?0:position;
+        p.edit().putLong(key("pos_",id),value).putLong(key("dur_",id),duration).apply();
+    }
+}

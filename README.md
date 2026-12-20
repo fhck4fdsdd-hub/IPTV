@@ -1,0 +1,82 @@
+# NightWave IPTV · Version 0.6.0
+Eigenständige Android-App für Smartphone und Android TV, Deutsch.
+
+## Installation der APK (wenn separat mitgeliefert)
+1. APK auf das Android-Gerät übertragen und öffnen. Bei Android TV kann die Datei über USB oder einen Dateimanager übertragen werden.
+2. Android kann die Erlaubnis zur Installation unbekannter Apps für genau den verwendeten Dateimanager oder Browser verlangen. Nur die eigene vertrauenswürdige APK installieren; die Erlaubnis danach wieder entziehen.
+3. NightWave IPTV starten. Android 8 (API 26) oder neuer wird benötigt.
+4. Eine Quelle wählen: Xtream Codes (Serveradresse, Benutzername und Passwort), M3U-Link oder lokale M3U-Datei.
+5. „Verbinden und Inhalte laden“ wählen. Es werden ausschließlich die Inhalte des eigenen IPTV-Anbieters geladen.
+
+Eine separat mitgelieferte Debug-APK ist eine Testversion, nicht eine für den Play Store signierte Release-App.
+
+**Upgrade von v0.3:** Der ursprüngliche Test-Signaturschlüssel war in der neuen Build-Umgebung nicht mehr verfügbar. Version 0.4 ist deshalb mit einem neuen, im privaten Projektarbeitsbereich aufbewahrten Testschlüssel signiert. Android kann Version 0.4 nicht über Version 0.3 installieren. Deinstalliere Version 0.3 einmalig, bevor du die neue Version installierst. Dabei gehen die lokal gespeicherten Zugangsdaten, Favoriten und Fortschritte verloren. Sichere benötigte Angaben vorher außerhalb der App. Die neue APK besitzt weiterhin dieselbe App-ID und benötigt Android 8 oder neuer.
+ 
+## Version 0.6: eigenständige Weiterentwicklung anhand der technischen Referenz
+Eine bereitgestellte APK von 8K Player Vip+ 1.33 wurde ausschließlich statisch anhand ihrer Paketmetadaten und enthaltenen Bibliotheksnamen verglichen. Die APK enthält Hinweise auf OkHttp, Realm, Leanback sowie native FFmpeg-Komponenten. Daraus geht nicht hervor, welcher konkrete HTTP-Ablauf oder welche Anbieteranbindung zur Laufzeit verwendet wird. Kein proprietärer Code, kein Zugang, kein fremdes natives Modul, keine Datenbank und kein Design aus der Referenz-APK wurde übernommen.
+
+- NightWave nutzt jetzt OkHttp 4.12.0 (veröffentlichte Open-Source-Bibliothek) für Netzwerkanfragen. Die App behält die zuvor getesteten Timeouts, Redirect-Sicherheit, Fehlermeldungen, Abbruch und Wiederholungslogik bei. Ein eigenes Programm verwendet die reguläre Identifikation seiner Netzwerkbibliothek; es gibt sich nicht als die Referenz-App aus.
+- Der einmal erfolgreich importierte Katalog wird komprimiert und in einem app-privaten, AES-GCM-verschlüsselten Snapshot gespeichert. Der Schlüssel liegt im Android Keystore. Einzelne authentifizierte Blöcke erlauben das Lesen großer Kataloge ohne einen zweiten unkomprimierten Komplettbuffer. Daten sind an den jeweiligen Anbieterzugang gebunden. Die Datei enthält keine Videoinhalte.
+- Beim nächsten Start lädt NightWave vorhandene Katalogdaten lokal. Auf der Startseite steht Datum/Uhrzeit des Katalogs und „Aktualisieren“. Ein fehlgeschlagener oder nur teilweise erfolgreicher Refresh ersetzt einen bereits vollständigen, passenden Katalog nicht. „Anbieter entfernen“ löscht auch den gespeicherten Katalog.
+- Im Player gibt es die Auswahl „Extern“ für einen selbst ausgewählten, installierten Videoplayer. Die Übergabe der Streamadresse kann Zugangsdaten enthalten und muss ausdrücklich bestätigt werden. Der Fortschritt im externen Player wird nicht erfasst. Media3 bleibt der fest eingebaute Player; die FFmpeg-Komponenten der Referenz wurden nicht übernommen.
+- Version 0.6 hat denselben Test-Signaturschlüssel wie Version 0.4 und 0.5. Ein direktes Update ist möglich, wenn diese App-Version installiert ist.
+- Tests: dieselben verzögerten HTTP-Antworten, Wiederholungen, Weiterleitungen, gzip und QR-Eingaben mit OkHttp erfolgreich. Der verschlüsselte Snapshot mit 75.000 synthetischen Testeinträgen wurde vollständig gespeichert und zurückgelesen (1,31 MiB bei dieser Teststruktur), geänderte Daten, falscher Anbieter/Schlüssel, abgeschnittene Datei und unzulässige Eintragszahl wurden abgewiesen. Android Keystore, reale Stream-Kompatibilität und Fire-TV-Bedienung müssen noch auf dem tatsächlichen Gerät getestet werden.
+
+## Version 0.5: stabilerer Verbindungsaufbau und Timeout-Diagnose
+- Katalog-, M3U- und Xtream-Anfragen: Verbindungsaufbau bis 30 Sekunden, Antwort/Lese-Timeout bis 180 Sekunden ohne weitere Daten (kein Gesamtdownload-Limit in Sekunden).
+- Bei einem Timeout vor Beginn der Übertragung erfolgt ein einmaliger erneuter Versuch mit unkomprimierter Datenanfrage; HTTP 401/403/429 werden nicht automatisch wiederholt.
+- Ladeanzeige zeigt aktuelle Phase, vergangene Zeit und empfangene Datenmenge. Bei bekanntem Antwortumfang wird ein Fortschrittsbalken angezeigt.
+- Präzisere Fehlerhinweise für DNS, HTTPS, HTTP-Fehler, fehlende Serverantwort und unterbrochenen Download. Weiterleitungen auf gültige HTTP(S)-Adressen werden berücksichtigt, mit Schutz vor HTTPS-zu-HTTP-Downgrade. Keine Zertifikatsprüfung wird deaktiviert.
+- Der M3U-Link wird standardmäßig verborgen. Bei kompatiblen get.php-Links kann die App die enthaltenen Xtream-Zugangsdaten lokal übernehmen. Der Benutzer muss die Verbindung anschließend bestätigen. Nicht jeder Anbieter unterstützt Xtream.
+- Version 0.5 verwendet denselben Test-Signaturschlüssel wie Version 0.4. Ein normales Update ist möglich, wenn auf dem Gerät genau diese Version von NightWave installiert ist; die Einstellungen bleiben beim Update erhalten. Keine Deinstallation nötig.
+
+## QR-Code: Zugang bequem am Handy eingeben
+1. Auf dem Fire TV in der Einrichtung oder unter Einstellungen auf **Mit Handy einrichten · QR-Code** drücken.
+2. Handy und Fire TV müssen im selben vertrauenswürdigen Heimnetz (WLAN oder LAN) sein.
+3. Scanne den Code mit der Handy-Kamera, öffne die lokale Webseite und wähle Xtream Codes oder M3U-Link.
+4. Gib Serveradresse, Benutzername und Passwort bzw. den vollständigen M3U-Link ein und sende die Daten an den TV.
+5. Am TV die übernommenen Daten mit **Verbinden und Inhalte laden** bestätigen.
+ 
+Der QR-Code enthält nur eine einmalig gültige lokale Adresse mit einem zufälligen Token. Die Eingabeseite läuft direkt auf dem Fernseher und wird nach einem gültigen Formular, nach fünf Minuten, beim Schließen oder beim Wechsel der App beendet. Kein externer Dienst ist erforderlich. Das Handy-Formular verwendet lokal HTTP (keine Transportverschlüsselung). Verwende deshalb nur ein vertrauenswürdiges Heimnetz, nicht öffentliches WLAN. M3U-Dateien selbst werden weiterhin über den Dateiauswahldialog ausgewählt; per QR werden Texteingaben übertragen.
+
+## Große Senderlisten
+Die alte 40-MiB-Grenze wurde für M3U-Dateien und M3U-Links entfernt. M3U (auch gzip) wird jetzt zeilenweise verarbeitet; auch die Xtream-Inhaltslisten werden schrittweise eingelesen. Als Schutz vor extremen Datenmengen gilt ein Sicherheitslimit von 512 MiB für den entpackten Katalog. Die Anzahl der im Speicher gehaltenen Einträge hängt vom Gerät ab; beim Erreichen der Speichergrenze zeigt die App ausdrücklich an, dass der Katalog unvollständig ist. Große Listen können einige Minuten laden. Auf echtem Fire TV wurde die maximale Kapazität noch nicht gemessen.
+
+## Aus dem ZIP selbst bauen
+- ZIP vollständig entpacken; den Ordner NightWaveIPTV in Android Studio öffnen.
+- Android SDK 35 mit Build Tools 35.0.0 installieren; JDK 17 oder 21 verwenden.
+- Gradle-Synchronisierung zulassen (Google Maven und Maven Central müssen erreichbar sein).
+- Build > Build Bundle(s) / APK(s) > Build APK(s) wählen oder im Projektverzeichnis ausführen:
+  - Linux/macOS: `./gradlew :app:assembleDebug`
+  - Windows: `gradlew.bat :app:assembleDebug`
+- Die APK liegt danach unter `app/build/outputs/apk/debug/app-debug.apk`.
+
+Das Projekt nutzt Gradle 8.9, Android Gradle Plugin 8.7.3 und AndroidX Media3 1.5.1 (ExoPlayer, HLS, DASH und PlayerView) sowie ZXing Core 3.5.3 für QR-Codes und OkHttp 4.12.0 für Netzwerkverbindungen. Die Versionen sind bewusst festgelegt, damit das Projekt reproduzierbar gebaut werden kann. Der offizielle Gradle Wrapper ist enthalten. Ein persönlicher Signaturschlüssel ist nicht enthalten.
+
+## Umgesetzte Funktionen
+- Eigenständige dunkelblaue/türkise Oberfläche mit Posterreihen, abspielbaren Film- und Seriendetails, Kategorien, Suche und Favoriten.
+- Ein Anbieter je Gerät: Xtream Codes, M3U-URL oder lokale M3U-Datei.
+- M3U-Import inkl. tvg-id, tvg-logo, group-title, EXTGRP und EPG-Adresse aus dem Header.
+- Xtream-API-Anmeldung, Live-TV, VOD, Serien, Staffeln und Episoden.
+- Integrierter Media3-Player mit Resume-Punkten und automatischer nächster Episode; Senderwechsel innerhalb der Live-TV-Liste im Player.
+- Kanalweiser EPG: Xtream get_short_epg bzw. XMLTV bei M3U (falls passende Daten vorhanden).
+- Fokusrahmen, TV-Launcher-Eintrag, D-Pad-bedienbare Menüeinträge, Poster, Listen und Wiedergabe.
+- Anbieter-Konfiguration per Android Keystore (AES/GCM) verschlüsselt, kein Backup der App-Daten.
+- Favoriten und Wiedergabefortschritt lokal gespeichert.
+
+## Teststatus und Grenzen
+- 14 automatisierte Prüfungen des M3U-Parsers und der URL-Verarbeitung: erfolgreich.
+- Generierter Testkatalog mit 75.000 eindeutigen Einträgen, 52,5 MiB: normal und gzip vollständig verarbeitet; Warnung bei Begrenzung sowie Schutz gegen überlange Zeilen geprüft.
+- QR-Code erzeugt und wieder dekodiert. Beide lokalen Eingabeformulare, ungültige QR-Token, Eingabeprüfung, fremde Herkunft, Einmalverwendung und Ablaufzeit getestet.
+- Netzwerk-Tests mit simulierten langsamen Antworten, einmaliger Wiederholung, HTTP-Fehlern, Weiterleitungen, gzip, Xtream-Ableitung und Abbruch erfolgreich.
+- Vollständiger Gradle-Build erfolgreich. APK-Signatur (v2), ZIP-Ausrichtung, Paketversion und Android-TV-Startaktivität verifiziert.
+- Noch kein Test auf echtem Android-TV, Smartphone oder mit einem echten IPTV-Konto. Die tatsächliche Stream-Kompatibilität, Fernbedienungsnavigation und Anbieter-APIs müssen mit deinem Gerät überprüft werden.
+- M3U ist kein einheitlicher Film-/Serienkatalog: Filme und Episoden werden anhand von Pfad, Gruppenname und SxxExx-Muster erkannt. Details und Cover sind nur so vollständig wie die Daten des Anbieters.
+- EPG ist eine senderbezogene Programmübersicht, noch keine vollständige mehrtägige TV-Rasteransicht.
+- Keine Catch-up-, Aufnahme-, DRM-, Timeshift- oder Chromecast-Funktion. Kein Cloud-Sync, keine Mehranbieter-Funktion.
+- Media3 unterstützt viele Streamformate, aber Codecs sowie Serverkonfigurationen können die Wiedergabe beeinflussen. Manche Anbieter nutzen abweichende Xtream-API-Strukturen.
+- HTTPS ist empfohlen. HTTP ist für kompatible Anbieter und Stream-URLs erlaubt; Zugangsdaten und Streams können dabei unverschlüsselt übertragen werden. Die App fragt vor Verbindung mit einer per HTTP eingegebenen Anbieteradresse nach.
+- NightWave enthält keine Senderlisten, Filme, Serien oder Abonnements. Nutze nur Quellen, zu deren Nutzung du berechtigt bist.
+
+## Parser-Test
+Mit installiertem JDK und Klassepfad der offiziellen Maven-Abhängigkeiten: `NETWORK_CP` muss den absoluten, durch Doppelpunkt getrennten Pfad zu OkHttp 4.12.0, Okio JVM 3.6.0 und Kotlin stdlib 1.9.10 (inkl. JDK7/JDK8-Module) enthalten. Danach `tests/run-parser-tests.sh` (Linux/macOS). `tests/run-cache-tests.sh` benötigt nur das JDK. Für den großen Listen- und QR-Test den Pfad zur ZXing Core 3.5.3-JAR setzen und `ZXING_JAR=/absoluter/pfad/core-3.5.3.jar tests/run-large-and-pairing-tests.sh` ausführen. Zusätzlich `tests/run-network-import-tests.sh` für die simulierten Netzwerktests ausführen. Die Tests benötigen kein Android-Gerät und keine echten Zugangsdaten. Die Ursache der konkreten Serverantwort auf dem Fire TV ist noch nicht praktisch verifiziert.

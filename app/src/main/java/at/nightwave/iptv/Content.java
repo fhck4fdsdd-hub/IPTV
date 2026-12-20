@@ -1,0 +1,37 @@
+package at.nightwave.iptv;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+final class Content {
+    enum Kind { LIVE, MOVIE, SERIES, EPISODE }
+    final Kind kind;
+    final String id, title, group, image, url, epgId, description;
+    final String year, rating, duration;
+    final int season, episode;
+    Content(Kind kind, String id, String title, String group, String image, String url,
+            String epgId, String description, String year, String rating, String duration, int season, int episode) {
+        this.kind=kind; this.id=clean(id); this.title=clean(title).isEmpty()?"Ohne Titel":clean(title);
+        this.group=clean(group).isEmpty()?"Sonstiges":clean(group); this.image=clean(image);
+        this.url=clean(url); this.epgId=clean(epgId); this.description=clean(description);
+        this.year=clean(year); this.rating=clean(rating); this.duration=clean(duration);
+        this.season=season; this.episode=episode;
+    }
+    static String clean(String s) { return s==null?"":s.trim(); }
+    String key() { return kind.name()+":"+id; }
+    boolean matches(String q) { return (title+" "+group).toLowerCase(Locale.ROOT).contains(q.toLowerCase(Locale.ROOT)); }
+    static final class Catalog {
+        final List<Content> items = new ArrayList<>();
+        String epgUrl = "";
+        final List<String> warnings = new ArrayList<>();
+    }
+    static final class Details {
+        String title="", image="", description="", year="", rating="", duration="";
+        final List<Content> episodes=new ArrayList<>();
+    }
+    static final class Program {
+        String title, time, description;
+        Program(String title, String time, String description) { this.title=title; this.time=time; this.description=description; }
+    }
+}
