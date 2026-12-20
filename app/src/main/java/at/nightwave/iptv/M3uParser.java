@@ -98,7 +98,7 @@ final class M3uParser {
                         c.warnings.add("Speichergrenze des Geräts erreicht. "+c.items.size()+" Einträge geladen; die Liste ist nicht vollständig.");
                         break;
                     }
-                    c.items.add(new Content(kind,id,title,group,logo,url,a.getOrDefault("tvg-id",""),"", "","","",s,n));
+                    c.items.add(new Content(kind,id,title,group,logo,url,a.getOrDefault("tvg-id",""),"", "",a.getOrDefault("rating",""),"",s,n,Content.timestamp(a.get("added"))));
                 }
                 title=null;
             }

@@ -22,10 +22,11 @@ final class Playback extends FrameLayout {
     private final String seriesKey;
     private final Runnable back;
     private final PlayerView video;
+    private final PlayerOptions options;
     private final PlayerControlView controls;
     private final FrameLayout chrome;
     private final ProgressBar spinner;
-    private final TextView title, prev, next, retry;
+    private final TextView title, subtitle, prev, next, retry;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private ExoPlayer player;
     private State state=State.IDLE;
@@ -47,6 +48,7 @@ final class Playback extends FrameLayout {
         setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
         inflate(a,R.layout.playback,this);
         video=findViewById(R.id.video);
+        options=new PlayerOptions(a,video);
         chrome=findViewById(R.id.chrome);
         controls=findViewById(R.id.controls);
         controls.setShowNextButton(false);
@@ -54,24 +56,44 @@ final class Playback extends FrameLayout {
         controls.setShowSubtitleButton(true);
         controls.setShowTimeoutMs(0);
         controls.show();
+        View gear=controls.findViewById(androidx.media3.ui.R.id.exo_settings);
+        if(gear!=null)gear.setOnClickListener(v->options.open(player,this::externalPlayer));
+        View fade=new View(a);
+        fade.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+            new int[]{0xea060d18,0x91060d18,0x00060d18}));
+        chrome.addView(fade,0,new LayoutParams(-1,dp(138),Gravity.BOTTOM));
         LinearLayout bar=new LinearLayout(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(dp(8),dp(4),dp(8),dp(4));
-        bar.setBackgroundColor(0xa009101c);
-        bar.addView(button("‹ Zurück",back));
+        bar.setPadding(dp(14),dp(14),dp(14),dp(30));
+        bar.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xf408101d,0x9908101d,0x0008101d}));
+        TextView leave=button("‹",back);leave.setContentDescription("Zurück");bar.addView(leave);
         title=new TextView(a);
         title.setTextColor(Color.WHITE);
-        title.setTextSize(16);
+        title.setTextSize(19);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         title.setSingleLine();
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setPadding(dp(8),0,dp(8),0);
-        bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        LinearLayout caption=new LinearLayout(a);
+        caption.setOrientation(LinearLayout.VERTICAL);
+        caption.addView(title);
+        subtitle=new TextView(a);
+        subtitle.setTextColor(Ui.ACCENT);subtitle.setTextSize(12);subtitle.setSingleLine();
+        subtitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        subtitle.setPadding(dp(8),dp(2),dp(8),0);
+        caption.addView(subtitle);
+        bar.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
         prev=button("‹",()->switchItem(index-1));
         next=button("›",()->switchItem(index+1));
         prev.setContentDescription("Vorheriger Inhalt");
         next.setContentDescription("Nächster Inhalt");
-        bar.addView(prev); bar.addView(next);
-        bar.addView(button("Extern",this::externalPlayer));
+        bar.addView(prev);
+        LinearLayout.LayoutParams gap=new LinearLayout.LayoutParams(-2,-2);
+        gap.setMargins(dp(6),0,dp(6),0);
+        bar.addView(next,gap);
+        TextView settings=button("⚙",()->options.open(player,this::externalPlayer));
+        settings.setContentDescription("Einstellungen für Bild, Ton und Untertitel");
+        bar.addView(settings);
         chrome.addView(bar,new LayoutParams(-1,-2,Gravity.TOP));
         spinner=new ProgressBar(a);
         addView(spinner,new LayoutParams(dp(34),dp(34),Gravity.CENTER));
@@ -89,17 +111,24 @@ final class Playback extends FrameLayout {
         t.setText(label);t.setTextColor(Color.WHITE);t.setTextSize(15);
         t.setGravity(Gravity.CENTER);t.setPadding(dp(12),dp(10),dp(12),dp(10));
         t.setMinWidth(dp(44));t.setMinHeight(dp(44));
-        t.setBackground(Ui.row(host,10));t.setFocusable(true);
+        t.setTextColor(Ui.textStates(Ui.TEXT,Ui.BG,Ui.ACCENT));
+        t.setBackground(Ui.pill(host,0x99253649,22));t.setFocusable(true);
         t.setOnClickListener(v->action.run());
         return t;
     }
+    void programTitle(String label){subtitle.setText("●  LIVE    "+label);}
     Content item(){return queue.get(index);}
     int index(){return index;}
     boolean fullscreen(){return full;}
     long position(){return player==null?position:player.getCurrentPosition();}
     boolean playing(){return player==null?resumePlay:player.getPlayWhenReady();}
 
+    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+        super.onSizeChanged(w,h,oldW,oldH);
+        options.apply(full,w,h);
+    }
     void fullscreen(boolean value){
+        options.apply(value,getWidth(),getHeight());
         full=value;
         setFocusable(value);
         setFocusableInTouchMode(value);
@@ -226,6 +255,8 @@ final class Playback extends FrameLayout {
         }
         Content content=item();
         title.setText(content.title);
+        if(content.kind==Content.Kind.LIVE)programTitle(content.group);
+        else subtitle.setText(content.kind==Content.Kind.EPISODE?"SERIE   ·   "+content.group:"FILM   ·   "+content.group);
         prev.setVisibility(index>0?VISIBLE:GONE);
         next.setVisibility(index+1<queue.size()?VISIBLE:GONE);
         player.setMediaItem(MediaItem.fromUri(content.url));
@@ -236,6 +267,7 @@ final class Playback extends FrameLayout {
         update();if(full)reveal();
     }
     void stop(){
+        options.dismiss();
         if(player==null)return;
         saveProgress();position=position();resumePlay=playing();
         ExoPlayer old=player;player=null;

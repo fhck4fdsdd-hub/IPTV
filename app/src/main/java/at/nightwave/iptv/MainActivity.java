@@ -29,9 +29,8 @@ import java.util.concurrent.*;
 public final class MainActivity extends Activity {
     static final int BG=Ui.BG, PANEL=Ui.SURFACE, PANEL2=Ui.SURFACE2, TEXT=Ui.TEXT, MUTED=Ui.MUTED, ACCENT=Ui.ACCENT;
     private static final int OPEN_M3U=81, ROW_LIMIT=20, CATEGORY_STEP=8, GRID_ROWS_STEP=5, LIST_STEP=40, CHIP_LIMIT=150;
-    private static final String[] TABS={"Start","Live-TV","Filme","Serien","Favoriten"};
-    private static final String[] TAB_LABELS={"Start","Live TV","Filme","Serien","Favoriten"};
     private final ExecutorService worker=Executors.newFixedThreadPool(3);
+    private final ExecutorService guideWorker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private PairingServer pairing; private AlertDialog pairDialog; private Future<?> importTask; private Network.ImportSession importSession;
     private Store store; private CatalogCache catalogCache; private final ExecutorService cacheWorker=Executors.newSingleThreadExecutor();
@@ -72,6 +71,8 @@ public final class MainActivity extends Activity {
         super.onResume();
         if(root!=null&&!setup&&!loading) {if(detail&&displayedDetail!=null&&detailData!=null)drawDetail(displayedDetail,detailData,"");else render();}
     }
+    private boolean initialMenu=true;
+    private SideMenu menu;
     private LiveStage stage;
     @Override public void onConfigurationChanged(Configuration config){
         super.onConfigurationChanged(config);
@@ -85,7 +86,7 @@ public final class MainActivity extends Activity {
         if(stage!=null)stage.close();
         closePairing(true);super.onStop();
     }
-    @Override protected void onDestroy() { generation++;closePairing(true);cancelImport();worker.shutdownNow();cacheWorker.shutdown();super.onDestroy(); }
+    @Override protected void onDestroy() { generation++;closePairing(true);cancelImport();guideWorker.shutdownNow();worker.shutdownNow();cacheWorker.shutdown();super.onDestroy(); }
     void cancelImport(){if(importSession!=null){importSession.cancel();importSession=null;}if(importTask!=null){importTask.cancel(true);importTask=null;}}
     static boolean sameProvider(Provider a,Provider b){
         return a!=null&&b!=null&&a.type==b.type&&a.address.equals(b.address)&&a.username.equals(b.username)&&a.password.equals(b.password);
@@ -231,31 +232,12 @@ public final class MainActivity extends Activity {
         root.setPadding(dp(tv?44:14),dp(tv?18:10),dp(tv?44:14),0);
         stage=null;
         if(!nav)screen=null;
-        LinearLayout bar=horizontal(); open(bar); bar.setPadding(dp(6),dp(6),dp(6),dp(6));
-        bar.addView(brand(nav),new LinearLayout.LayoutParams(-2,-2));
-        bar.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-        if(nav) {
-            LinearLayout tabs=horizontal(); open(tabs); tabs.setBackground(Ui.round(this,PANEL,28)); tabs.setPadding(dp(6),dp(5),dp(6),dp(5));
-            for(int n=0;n<TABS.length;n++) {
-                String s=TABS[n];
-                TextView b=button(TAB_LABELS[n],()->select(s),false);
-                b.setBackground(Ui.pill(this,0,22)); b.setSelected(s.equals(tab)&&!detail); b.setTag("f:nav:"+s);
-                LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2); p.leftMargin=dp(2); p.rightMargin=dp(2); tabs.addView(b,p);
-            }
-            bar.addView(tabs,new LinearLayout.LayoutParams(-2,-2));
-            bar.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
-            TextView search=button("Suche",()->select("Suche"),false);
-            search.setSelected("Suche".equals(tab)&&!detail); search.setTag("f:nav:Suche"); search.setContentDescription("Suche");
-            beside(bar,search,-2,-2);
-            TextView more=button("•••",this::showMenu,false); more.setTag("f:nav:menu"); more.setContentDescription("Menü");
-            more.setPadding(0,0,0,0); bar.addView(more,new LinearLayout.LayoutParams(dp(52),dp(44)));
-        }
+        menu=null;
         if(nav && !tv){
-            HorizontalScrollView strip=new HorizontalScrollView(this);
-            strip.setHorizontalScrollBarEnabled(false);
-            strip.addView(bar);
-            add(root,strip,-1,-2,4);
-        }else add(root,bar,-1,-2,4);
+            TextView openMenu=button("☰   Menü",()->menu.open(),false);
+            openMenu.setFocusable(false);
+            add(root,openMenu,-2,-2,4);
+        }
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         body=vertical(); open(body);
@@ -263,20 +245,16 @@ public final class MainActivity extends Activity {
         body.setPadding(dp(side),dp(10),dp(side),dp(48));
         scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
         stage=new LiveStage(this,root,scroll);
-        setContentView(stage);
-    }
-    View brand(boolean nav) {
-        LinearLayout b=horizontal(); b.setPadding(dp(8),dp(6),dp(18),dp(6));
-        TextView mark=text("N",17,Ui.ON_ACCENT,true); mark.setGravity(Gravity.CENTER); mark.setBackground(Ui.round(this,ACCENT,10));
-        b.addView(mark,new LinearLayout.LayoutParams(dp(34),dp(34)));
-        TextView name=text("NightWave",tv?22:20,TEXT,true); name.setPadding(dp(12),0,0,0);
-        if(nav)name.setTextColor(Ui.textStates(TEXT,BG,TEXT));
-        name.setDuplicateParentStateEnabled(true); b.addView(name);
-        if(nav) {
-            b.setBackground(Ui.pill(this,PANEL,26)); b.setFocusable(true); b.setClickable(true); b.setTag("f:nav:brand");
-            b.setContentDescription("Anbieter und Einstellungen"); b.setOnClickListener(v->showSetup(true)); Ui.bindFocus(b,b,1.04f,dp(4));
+        if(nav)menu=new SideMenu(this,stage,tab,name->{
+            if(name.equals("Mehr"))showMenu();else select(name);
+        });
+        setContentView(nav?menu:stage);
+        if(nav && tv && initialMenu){
+            SideMenu current=menu;
+            current.post(()->{if(current==menu && current.isAttachedToWindow()){
+                initialMenu=false;current.open();
+            }});
         }
-        return b;
     }
     void showMenu() {
         String[] options={"Weiter ansehen","Inhalte aktualisieren","Einstellungen"};
@@ -492,7 +470,7 @@ public final class MainActivity extends Activity {
     }
     void select(String s) {
         generation++;tab=s;category="Alle";query="";detail=false;setup=false;
-        String key=screenKey();focusMemory.put(key,"f:nav:"+s);forgetScreen(key);render();
+        String key=screenKey();focusMemory.remove(key);forgetScreen(key);render();
     }
     void switchCategory(String name,String focusTag) {
         category=name;String key=screenKey();forgetScreen(key);
@@ -566,27 +544,75 @@ public final class MainActivity extends Activity {
         if(provider!=null){TextView u=button("Aktualisieren",()->load(provider,false),false);u.setTag("f:start:refresh");statusRow.addView(u);}
         add(body,statusRow,-1,-2,0);
     }
+    private int sortMode(String key){return getSharedPreferences("library",MODE_PRIVATE).getInt(key,0);}
+    private TextView sortButton(boolean live){
+        String key=live?"channels":"movies";
+        String[] options=live?LibraryOrder.LIVE:LibraryOrder.MODES;
+        TextView sort=button("Sortierung",()->new AlertDialog.Builder(this)
+            .setTitle(live?"Live-Kategorien":"Filme sortieren")
+            .setSingleChoiceItems(options,sortMode(key),(dialog,index)->{
+                dialog.dismiss();
+                getSharedPreferences("library",MODE_PRIVATE).edit().putInt(key,index).apply();
+                category="Alle";render();
+            }).setNegativeButton("Abbrechen",null).show(),false);
+        sort.setTag("f:sort:"+key);
+        return sort;
+    }
     void renderLive() {
         List<Content> live=kind(Content.Kind.LIVE);
         Map<String,List<Content>> groups=groupsOf(live);
-        pageTitle("Live TV",live.size()+" Sender");
-        categoryChips(new ArrayList<>(groups.keySet()));
+        List<String> categories=LibraryOrder.categories(groups,sortMode("channels"));
+        List<String> choices=new ArrayList<>(categories);choices.add(0,"Alle");
+        pageTitle("Live TV",live.size()+" Sender  ·  "+groups.size()+" Kategorien",
+            button("Kategorien",()->categoryDialog(choices),false),sortButton(true));
+        categoryChips(categories);
         List<Content> shownList=category.equals("Alle")?live:groups.containsKey(category)?groups.get(category):new ArrayList<>();
         if(!category.equals("Alle"))sectionTitle(body,category,shownList.size()+" Sender");
         guideList(body,shownList,"live");
     }
     void renderLibrary(Content.Kind k) {
         List<Content> source=kind(k);
-        Map<String,List<Content>> groups=groupsOf(source);
+        if(k!=Content.Kind.MOVIE){drawLibrary(k,groupsOf(source),source);return;}
+        LinearLayout target=body;
+        ProgressBar loadingBar=new ProgressBar(this);
+        add(body,loadingBar,36,36,6);
+        int mode=sortMode("movies");
+        worker.execute(()->{
+            LibraryOrder.sort(source,mode);
+            Map<String,List<Content>> groups=LibraryOrder.shelves(source,mode);
+            groupsOf(source).forEach((name,entries)->groups.put(groups.containsKey(name)?name+" · Anbieter":name,entries));
+            ui.post(()->{
+                if(body!=target || isDestroyed() || isFinishing())return;
+                target.removeView(loadingBar);
+                drawLibrary(k,groups,source);
+                restoreFocus();
+            });
+        });
+    }
+    private void drawLibrary(Content.Kind k,Map<String,List<Content>> groups,List<Content> source){
         List<String> names=new ArrayList<>();names.add("Alle");names.addAll(groups.keySet());
         if(category.equals("Alle")) {
             TextView cats=button("Kategorien",()->categoryDialog(names),false);cats.setTag("f:lib:cats");
-            pageTitle(tab,source.size()+" Titel",cats);
+            if(k==Content.Kind.MOVIE)pageTitle(tab,source.size()+" Titel  ·  "+LibraryOrder.MODES[sortMode("movies")],cats,sortButton(false));
+            else pageTitle(tab,source.size()+" Titel",cats);
             List<Content> cont=new ArrayList<>();
             for(Content c:progress())if(c.kind==k||(k==Content.Kind.SERIES&&c.kind==Content.Kind.EPISODE))cont.add(c);
-            wideRow(body,"Weiterschauen",cont,()->select("Weiter ansehen"),"continue");
+            if(k!=Content.Kind.MOVIE)wideRow(body,"Weiterschauen",cont,()->select("Weiter ansehen"),"continue");
             if(groups.isEmpty()){message("Keine Inhalte vorhanden.");return;}
+            if(k==Content.Kind.MOVIE && sortMode("movies")<=1 && source.stream().noneMatch(c->c.added>0)){
+                TextView hint=button("Keine Hinzufügedaten · Katalog aktualisieren",()->load(provider,false),false);
+                add(body,hint,-2,-2,14);
+            }
             List<String> rows=new ArrayList<>(groups.keySet());
+            if(k==Content.Kind.MOVIE){
+                for(String label:new ArrayList<>(rows)){
+                    if(!Arrays.asList(LibraryOrder.NEW,LibraryOrder.TOP,LibraryOrder.RATED,"Titel A–Z","Titel Z–A","Bewertung").contains(label))break;
+                    List<Content> shelf=groups.get(label);
+                    posterRow(body,label,shelf,()->openCategory(label,shelf),"row:"+label);
+                    rows.remove(label);
+                }
+                wideRow(body,"Weiterschauen",cont,()->select("Weiter ansehen"),"continue");
+            }
             incremental(body,rows.size(),CATEGORY_STEP,"Weitere Kategorien","rows",(holder,from,to)->{
                 for(int n=from;n<to;n++){String name=rows.get(n);List<Content> list=groups.get(name);posterRow(holder,name,list,()->openCategory(name,list),"row:"+name);}
             });
@@ -594,7 +620,8 @@ public final class MainActivity extends Activity {
             TextView back=button("‹  Alle Kategorien",()->switchCategory("Alle",null),false);back.setTag("f:lib:back");
             TextView cats=button("Kategorie wechseln",()->categoryDialog(names),false);cats.setTag("f:lib:cats");
             List<Content> list=groups.containsKey(category)?groups.get(category):new ArrayList<>();
-            pageTitle(category,list.size()+" Titel",back,cats);
+            if(k==Content.Kind.MOVIE)pageTitle(category,list.size()+" Titel",back,cats,sortButton(false));
+            else pageTitle(category,list.size()+" Titel",back,cats);
             posterGrid(body,list,"cat:"+category);
         }
     }
@@ -630,8 +657,11 @@ public final class MainActivity extends Activity {
         TextView t=text(title,tv?30:26,TEXT,true);t.setMaxLines(1);t.setEllipsize(TextUtils.TruncateAt.END);words.addView(t);
         if(!sub.isEmpty())words.addView(text(sub,14,MUTED,false));
         line.addView(words,new LinearLayout.LayoutParams(0,-2,1));
+        if(actions.length>0 && getResources().getConfiguration().screenWidthDp<960){
+            add(body,line,-1,-2,6);line=rowStrip(body);
+        }
         for(View a:actions){LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.leftMargin=dp(12);line.addView(a,p);}
-        add(body,line,-1,-2,14);
+        if(line.getParent()==null)add(body,line,-1,-2,14);
     }
     void sectionTitle(LinearLayout into,String title,String count) {
         LinearLayout line=horizontal();line.setPadding(dp(6),0,dp(6),0);
@@ -843,10 +873,52 @@ public final class MainActivity extends Activity {
         logo.addView(placeholder("TV"),new FrameLayout.LayoutParams(-1,-1));
         ImageView im=new ImageView(this);im.setScaleType(ImageView.ScaleType.FIT_CENTER);im.setPadding(dp(12),dp(7),dp(12),dp(7));
         logo.addView(im,new FrameLayout.LayoutParams(-1,-1));Art.load(im,i.image,dp(128),dp(72));
-        r.addView(logo,new LinearLayout.LayoutParams(dp(tv?128:104),dp(tv?72:58)));
+        r.addView(logo,new LinearLayout.LayoutParams(dp(tv?92:68),dp(tv?60:50)));
         LinearLayout words=vertical();words.setPadding(dp(18),0,dp(10),0);
         TextView name=text(i.title,tv?17:16,TEXT,true);name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);words.addView(name);
         TextView group=text(i.group,13,MUTED,false);group.setMaxLines(1);group.setEllipsize(TextUtils.TruncateAt.END);words.addView(group);
+        if(section.equals("live")){
+            TextView epg=new TextView(this){
+                boolean pending;
+                final Runnable refresh=()->{pending=false;checkVisible();};
+                final ViewTreeObserver.OnScrollChangedListener listener=this::checkVisible;
+                @Override protected void onAttachedToWindow(){
+                    super.onAttachedToWindow();
+                    getViewTreeObserver().addOnScrollChangedListener(listener);
+                    post(this::checkVisible);
+                }
+                private void checkVisible(){
+                    if(pending || !isShown() || !getGlobalVisibleRect(new android.graphics.Rect()))return;
+                    pending=true;
+                    postDelayed(()->{
+                        if(!isShown() || !getGlobalVisibleRect(new android.graphics.Rect())){
+                            pending=false;return;
+                        }
+                        Provider source=provider;String url=catalog.epgUrl;
+                        if(source==null || source.type!=Provider.Type.XTREAM && url.isEmpty()){
+                            setText("Keine EPG-Quelle");return;
+                        }
+                        guideWorker.execute(()->{
+                            String title="";
+                            try{title=source.currentTitle(i,url);}catch(Exception unavailable){}
+                            String label=title.isEmpty()?"Kein Programm verfügbar":title;
+                            ui.post(()->{if(isAttachedToWindow()){
+                                setText(label);postDelayed(refresh,60000);
+                            }});
+                        });
+                    },260);
+                }
+                @Override protected void onDetachedFromWindow(){
+                    if(getViewTreeObserver().isAlive())getViewTreeObserver().removeOnScrollChangedListener(listener);
+                    removeCallbacks(refresh);pending=false;
+                    super.onDetachedFromWindow();
+                }
+            };
+            epg.setText("Programm wird geladen …");epg.setTextSize(tv?14:13);
+            epg.setTextColor(ACCENT);epg.setMaxLines(2);epg.setEllipsize(TextUtils.TruncateAt.END);
+            words.addView(epg);
+            group.setVisibility(View.GONE);
+        }
         r.addView(words,new LinearLayout.LayoutParams(0,-2,1));
         if(store.favorite(i.key())){TextView star=text("★",16,ACCENT,false);star.setPadding(0,0,dp(14),0);r.addView(star);}
         r.addView(text("›",24,MUTED,false));
@@ -1019,7 +1091,7 @@ public final class MainActivity extends Activity {
     Future<?> nowPlaying(Content item,java.util.function.Consumer<String> display){
         Provider source=provider;
         String url=catalog.epgUrl;
-        if(source==null || source.type!=Provider.Type.XTREAM && (url.isEmpty() || item.epgId.isEmpty()))return null;
+        if(source==null || source.type!=Provider.Type.XTREAM && url.isEmpty())return null;
         return worker.submit(()->{
             try{
                 Thread.sleep(400);
@@ -1052,6 +1124,7 @@ public final class MainActivity extends Activity {
         startActivity(intent);
     }
     @Override public void onBackPressed() {
+        if(menu!=null && menu.close())return;
         if(stage!=null && stage.back())return;
         generation++;
         if(loading){cancelImport();loading=false;showSetup(provider!=null);}

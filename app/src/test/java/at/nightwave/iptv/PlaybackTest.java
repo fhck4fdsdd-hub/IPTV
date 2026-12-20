@@ -107,6 +107,67 @@ public class PlaybackTest {
         assertSame(player,video.getPlayer());
         assertTrue(second.hasFocus());
     }
+    @Test public void menuReopensAtLeftEdgeButNeverInFullscreen(){
+        MainActivity a=controller.get();
+        ((ViewGroup)stage.getParent()).removeView(stage);
+        SideMenu menu=new SideMenu(a,stage,"Live-TV",choice->{});
+        a.setContentView(menu);
+        first.requestFocus();
+        KeyEvent left=new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_LEFT);
+        menu.dispatchKeyEvent(left);
+        assertTrue(menu.findViewWithTag("nav:Live-TV").isShown());
+        assertTrue(menu.close());advance(250);
+        assertFalse(menu.findViewWithTag("nav:Live-TV").isShown());
+        first.performClick();first.performClick();
+        menu.dispatchKeyEvent(left);
+        assertFalse(menu.findViewWithTag("nav:Live-TV").isShown());
+    }
+    private Content film(String name,String rating,long added){
+        return new Content(Content.Kind.MOVIE,name,name,"","","","","","",rating,"",0,0,added);
+    }
+    @Test public void shelvesRespectMetadataAndManualOrder(){
+        Content first=film("A","9,1",100),second=film("B","8.0",200),unknown=film("C","",0);
+        java.util.List<Content> movies=java.util.Arrays.asList(unknown,second,first);
+        java.util.Map<String,java.util.List<Content>> rows=LibraryOrder.shelves(movies,0);
+        assertArrayEquals(new String[]{"Neu hinzugefügt","Top Filme","Nach Bewertung"},rows.keySet().toArray());
+        assertSame(second,rows.get(LibraryOrder.NEW).get(0));
+        assertSame(first,rows.get(LibraryOrder.TOP).get(0));
+        assertEquals(2,rows.get(LibraryOrder.RATED).size());
+        LibraryOrder.sort(movies,3);
+        assertSame(first,movies.get(0));
+        assertTrue(LibraryOrder.shelves(movies,5).isEmpty());
+    }
+    @Test public void xmlGuideUsesAliasesAndIgnoresExpiredShows() throws Exception {
+        String xml="<tv><channel id='demo'><display-name>News</display-name></channel>"+
+            "<programme channel='demo' start='20250101090000 +0000' stop='20250101100000 +0000'><title>Old</title></programme>"+
+            "<programme channel='demo' start='20250101100000 +0000' stop='20250101110000 +0000'><title>Current</title></programme></tv>";
+        Guide g=Guide.parse(new java.io.ByteArrayInputStream(xml.getBytes("UTF-8")),Provider.xmlTimestamp("20250101103000 +0000"));
+        assertTrue(g.lookup(film("News","",0)).contains("Current"));
+        assertEquals("",g.lookup(film("Other","",0)));
+    }
+    @Test public void aspectOverrideOnlyAffectsFullscreen(){
+        MainActivity a=controller.get();
+        PlayerView view=new PlayerView(a);
+        FrameLayout root=new FrameLayout(a);
+        root.addView(view);
+        a.getSharedPreferences("video",0).edit().putInt("format",4).apply();
+        PlayerOptions options=new PlayerOptions(a,view);
+        options.apply(true,1920,1080);
+        assertEquals(1440,view.getLayoutParams().width);
+        assertEquals(1080,view.getLayoutParams().height);
+        options.apply(false,640,360);
+        assertEquals(-1,view.getLayoutParams().width);
+        assertEquals(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,view.getResizeMode());
+    }
+    @Test public void settingsOpenFromPlayer(){
+        first.performClick();first.performClick();layoutStage();
+        View settings=stage.findViewById(R.id.controls).findViewById(androidx.media3.ui.R.id.exo_settings);
+        assertNotNull(settings);
+        assertTrue(settings.performClick());
+        android.app.Dialog d=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue(d.isShowing());
+        d.dismiss();
+    }
     @Test public void rapidSwitchReleasesOldSurface(){
         for(int i=0;i<6;i++){
             PlayerView old=stage.findViewById(R.id.video);

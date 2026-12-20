@@ -1,3 +1,13 @@
+# NightWave IPTV 0.8.0
+
+- Das Logo und die obere Navigation entfallen. Links am Zeilenanfang oder die Menütaste öffnet die Seitenleiste. Auf dem Smartphone gibt es dafür die Schaltfläche „Menü“.
+- Live TV zeigt Programmzeiten und Sendungstitel aus Xtream oder XMLTV, sofern der Anbieter sie liefert. Kategorien lassen sich alphabetisch, nach Senderzahl oder in Anbieterreihenfolge anzeigen.
+- Filme erhalten die Reihen „Neu hinzugefügt“, „Top Filme“ (bis zu zehn Titel ab 7/10) und „Nach Bewertung“, soweit die Daten vorliegen. Die Schaltfläche „Sortierung“ speichert die Auswahl auf dem Gerät.
+- Im Vollbild öffnet das Zahnrad Bildformat, Ton, Untertitel, Qualität, Geschwindigkeit und Stream-Informationen. Die Vorschau behält das Originalformat.
+- Nach einem Update von 0.7.0 einmal unter „Mehr“ die Inhalte aktualisieren, um Hinzufügedaten zu importieren.
+
+Zehn Robolectric-Tests und fünf Java-Regressionstests bestanden. Tests mit einem echten Anbieter und auf physischen Geräten stehen aus.
+
 # NightWave IPTV 0.7.0
 
 ## Wiedergabe

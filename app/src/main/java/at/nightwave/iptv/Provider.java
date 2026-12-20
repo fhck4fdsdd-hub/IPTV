@@ -78,7 +78,7 @@ final class Provider {
                     while(json.hasNext()){
                         String k=json.nextName();
                         android.util.JsonToken token=json.peek();
-                        if((k.equals(idKey)||k.equals("container_extension")||k.equals("cover")||k.equals("stream_icon")||k.equals("name")||k.equals("category_id")||k.equals("epg_channel_id")||k.equals("plot")||k.equals("releaseDate")||k.equals("rating")||k.equals("duration"))
+                        if((k.equals(idKey)||k.equals("container_extension")||k.equals("cover")||k.equals("stream_icon")||k.equals("name")||k.equals("category_id")||k.equals("epg_channel_id")||k.equals("plot")||k.equals("releaseDate")||k.equals("added")||k.equals("rating_5based")||k.equals("rating")||k.equals("duration"))
                            &&(token==android.util.JsonToken.STRING||token==android.util.JsonToken.NUMBER))o.put(k,json.nextString());
                         else json.skipValue();
                     }
@@ -87,8 +87,10 @@ final class Provider {
                     String ext=o.getOrDefault("container_extension",""); if(ext.isEmpty()) ext=kind==Content.Kind.LIVE?"ts":"mp4";
                     String art=o.getOrDefault(kind==Content.Kind.SERIES?"cover":"stream_icon","");
                     String url=kind==Content.Kind.SERIES?"":stream(kind==Content.Kind.LIVE?"live":"movie",id,ext);
+                    if(Content.ratingValue(o.get("rating"))==0 && Content.ratingValue(o.get("rating_5based"))>0)
+                        o.put("rating",Double.toString(2*Content.ratingValue(o.get("rating_5based"))));
                     c.items.add(new Content(kind,id,o.getOrDefault("name",""),groups.get(o.getOrDefault("category_id","")),art,url,
-                        o.getOrDefault("epg_channel_id",""),o.getOrDefault("plot",""),o.getOrDefault("releaseDate",""),o.getOrDefault("rating",""),o.getOrDefault("duration",""),0,0));
+                        o.getOrDefault("epg_channel_id",""),o.getOrDefault("plot",""),o.getOrDefault("releaseDate",""),o.getOrDefault("rating",""),o.getOrDefault("duration",""),0,0,Content.timestamp(o.get("added"))));
                 }
                 json.endArray();
             }
@@ -159,25 +161,56 @@ final class Provider {
         guideTime=android.os.SystemClock.elapsedRealtime();
         return data;
     }
-    String currentTitle(Content item,String epgUrl) throws Exception {
-        List<Content.Program> current=programs(item,epgUrl,true);
-        return current.isEmpty()?"":current.get(0).title;
+    private Guide index;
+    private String indexedUrl="";
+    private long indexTime;
+    private final Map<String,String> shortTitles=new HashMap<>();
+    private static long epgTime(JSONObject e,String field,String fallback){
+        long t=Content.timestamp(e.optString(field));
+        if(t>0)return t*1000;
+        try{return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).parse(e.optString(fallback)).getTime();}
+        catch(Exception ignored){return 0;}
+    }
+    synchronized String currentTitle(Content item,String url)throws Exception{
+        long now=System.currentTimeMillis();
+        if(now-indexTime>=60000 || !indexedUrl.equals(url)){
+            indexTime=now;indexedUrl=url;index=null;shortTitles.clear();
+        }
+        if(type!=Type.XTREAM){
+            if(url.isEmpty())return "";
+            if(index==null){
+                try(InputStream input=Network.unzipIfNeeded(xmlGuide(url))){
+                    index=Guide.parse(input,now);
+                }
+            }
+            return index.lookup(item);
+        }
+        if(shortTitles.containsKey(item.id))return shortTitles.get(item.id);
+        String title="";
+        JSONArray entries=shortGuide(item);
+        for(int i=0;i<entries.length();i++){
+            JSONObject e=entries.optJSONObject(i);if(e==null)continue;
+            long from=epgTime(e,"start_timestamp","start"),to=epgTime(e,"stop_timestamp","end");
+            if(to==0)to=epgTime(e,"end_timestamp","stop");
+            if(e.optInt("now_playing")==1 || from>0 && from<=now && now<to){
+                title=Guide.label(from,to,decode(str(e,"title")));break;
+            }
+            if(i==0 && (from==0 || to==0))title="Programm  ·  "+decode(str(e,"title"));
+            if(title.isEmpty() && from>now)title="Danach  ·  "+Guide.label(from,to,decode(str(e,"title")));
+        }
+        shortTitles.put(item.id,title);
+        return title;
+    }
+    private JSONArray shortGuide(Content item)throws Exception{
+        JSONObject r=new JSONObject(Network.text(api("get_short_epg&stream_id="+Network.encode(item.id)+"&limit=8"),4*1024*1024));
+        JSONArray a=r.optJSONArray("epg_listings");return a==null?new JSONArray():a;
     }
     List<Content.Program> programs(Content item, String epgUrl) throws Exception {
-        return programs(item,epgUrl,false);
-    }
-    private List<Content.Program> programs(Content item,String epgUrl,boolean currentOnly) throws Exception {
         List<Content.Program> p=new ArrayList<>();
         if(type==Type.XTREAM) {
-            JSONObject r=new JSONObject(Network.text(api("get_short_epg&stream_id="+Network.encode(item.id)+"&limit=8"),4*1024*1024));
-            JSONArray a=r.optJSONArray("epg_listings"); if(a==null) return p;
+            JSONArray a=shortGuide(item);
             for(int i=0;i<a.length();i++) {
                 JSONObject e=a.optJSONObject(i); if(e==null) continue;
-                if(currentOnly){
-                    long now=System.currentTimeMillis()/1000;
-                    long start=e.optLong("start_timestamp"),end=e.optLong("stop_timestamp");
-                    if(e.optInt("now_playing")!=1 && !(start>0 && start<=now && now<end))continue;
-                }
                 p.add(new Content.Program(decode(str(e,"title")),str(e,"start")+" - "+str(e,"end"),decode(str(e,"description"))));
             }
             return p;
@@ -189,14 +222,14 @@ final class Provider {
             String title="",description="",start="",stop=""; boolean wanted=false;
             long now=System.currentTimeMillis();
             int event;
-            while((event=x.next())!=XmlPullParser.END_DOCUMENT && p.size()<(currentOnly?1:12)) {
+            while((event=x.next())!=XmlPullParser.END_DOCUMENT && p.size()<12) {
                 if(Thread.currentThread().isInterrupted())break;
                 if(event==XmlPullParser.START_TAG) {
                     if("programme".equals(x.getName())) {
                         wanted=item.epgId.equals(x.getAttributeValue(null,"channel"));
                         start=Content.clean(x.getAttributeValue(null,"start")); stop=Content.clean(x.getAttributeValue(null,"stop"));
                         title=""; description="";
-                        if(wanted && (xmlTimestamp(stop)<=now || currentOnly && xmlTimestamp(start)>now))wanted=false;
+                        if(wanted && (xmlTimestamp(stop)<=now))wanted=false;
                     } else if(wanted&&"title".equals(x.getName())) title=x.nextText();
                     else if(wanted&&"desc".equals(x.getName())) description=x.nextText();
                 } else if(event==XmlPullParser.END_TAG && "programme".equals(x.getName())) {

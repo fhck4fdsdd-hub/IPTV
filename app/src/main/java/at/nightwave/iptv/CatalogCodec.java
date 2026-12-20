@@ -32,13 +32,14 @@ final class CatalogCodec {
             out.writeLong(timestamp);string(out,catalog.epgUrl);
             int warnings=Math.min(catalog.warnings.size(),100);out.writeInt(warnings);
             for(int i=0;i<warnings;i++)string(out,catalog.warnings.get(i));
+            out.writeInt(-2); // Extended records include provider timestamps.
             out.writeInt(catalog.items.size());
             for(Content c:catalog.items){
                 if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("cancelled");
                 out.writeByte(c.kind.ordinal());
                 string(out,c.id);string(out,c.title);string(out,c.group);string(out,c.image);string(out,c.url);string(out,c.epgId);
                 string(out,c.description);string(out,c.year);string(out,c.rating);string(out,c.duration);
-                out.writeInt(c.season);out.writeInt(c.episode);
+                out.writeInt(c.season);out.writeInt(c.episode);out.writeLong(c.added);
             }
         }
         chunks.finish();raw.flush();
@@ -53,14 +54,16 @@ final class CatalogCodec {
             stamp=in.readLong();if(stamp<0||stamp>System.currentTimeMillis()+86400000L)throw new IOException("Invalid cache timestamp");
             c.epgUrl=string(in);int warnings=in.readInt();if(warnings<0||warnings>100)throw new IOException("Invalid warnings");
             for(int i=0;i<warnings;i++)c.warnings.add(string(in));
-            int count=in.readInt();if(count<=0||count>MAX_ENTRIES||count>maxEntries)throw new IOException("Cache exceeds device catalog capacity");
+            int count=in.readInt();boolean extended=count==-2;
+            if(extended)count=in.readInt();
+            if(count<=0||count>MAX_ENTRIES||count>maxEntries)throw new IOException("Cache exceeds device catalog capacity");
             for(int i=0;i<count;i++){
                 if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("cancelled");
                 if(i>0&&i%512==0&&M3uParser.memoryTight())throw new IOException("Cache exceeds device memory");
                 int kind=in.readUnsignedByte();if(kind>=Content.Kind.values().length)throw new IOException("Invalid kind");
                 String id=string(in),title=string(in),group=string(in),art=string(in),url=string(in),epg=string(in);
                 String desc=string(in),year=string(in),rating=string(in),duration=string(in);
-                c.items.add(new Content(Content.Kind.values()[kind],id,title,group,art,url,epg,desc,year,rating,duration,in.readInt(),in.readInt()));
+                c.items.add(new Content(Content.Kind.values()[kind],id,title,group,art,url,epg,desc,year,rating,duration,in.readInt(),in.readInt(),extended?in.readLong():0));
             }
             if(in.read()!=-1)throw new IOException("Trailing catalog data");
             chunks.verifyEnd();

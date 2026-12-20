@@ -54,12 +54,16 @@ final class LiveStage extends FrameLayout {
         }
         info.addView(labels,new LinearLayout.LayoutParams(0,-2,1));
         panel.addView(info);
+        if(wide)program.setMaxLines(2);
         resize(wide);
     }
+    boolean inFullscreen(){return active() && session.fullscreen();}
     boolean active(){return session!=null;}
     void resize(boolean landscape){
         restoring=true;
         wide=landscape;
+        program.setSingleLine(!wide);
+        program.setMaxLines(wide?2:1);
         split.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         split.removeAllViews();
         if(wide){
@@ -125,7 +129,10 @@ final class LiveStage extends FrameLayout {
         Art.load(logo,item.image,dp(108),dp(72));
         Playback owner=session;
         guide=host.nowPlaying(item,title->{
-            if(session==owner && session.item()==item && !title.isEmpty())program.setText(title);
+            if(session==owner && session.item()==item && !title.isEmpty()){
+                program.setText(title);
+                session.programTitle(title);
+            }
         });
     }
     private void keepVisible(){

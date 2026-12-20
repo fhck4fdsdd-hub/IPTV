@@ -15,6 +15,10 @@
             android:id="@+id/controls"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            app:played_color="#42E8D0"
+            app:scrubber_color="#42E8D0"
+            app:buffered_color="#90AEC5D5"
+            app:bar_height="4dp"
             app:animation_enabled="false"
             app:show_timeout="0" />
     </FrameLayout>
