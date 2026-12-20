@@ -144,31 +144,59 @@ final class Provider {
         try { String t=new String(android.util.Base64.decode(s,android.util.Base64.DEFAULT),StandardCharsets.UTF_8);
             return t.indexOf('\uFFFD')>=0?s:t; } catch(Exception e) { return s; }
     }
+    // Share a recent XMLTV download between channel switches. Under memory
+    // pressure the VM can reclaim it without waiting for the next tune.
+    private java.lang.ref.SoftReference<byte[]> guideData=new java.lang.ref.SoftReference<>(null);
+    private String guideUrl="";
+    private long guideTime;
+    private synchronized byte[] xmlGuide(String url) throws IOException {
+        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+        byte[] cached=guideData.get();
+        if(cached!=null && url.equals(guideUrl) && android.os.SystemClock.elapsedRealtime()-guideTime<300000)return cached;
+        byte[] data=Network.bytes(url,32*1024*1024);
+        guideData=new java.lang.ref.SoftReference<>(data);
+        guideUrl=url;
+        guideTime=android.os.SystemClock.elapsedRealtime();
+        return data;
+    }
+    String currentTitle(Content item,String epgUrl) throws Exception {
+        List<Content.Program> current=programs(item,epgUrl,true);
+        return current.isEmpty()?"":current.get(0).title;
+    }
     List<Content.Program> programs(Content item, String epgUrl) throws Exception {
+        return programs(item,epgUrl,false);
+    }
+    private List<Content.Program> programs(Content item,String epgUrl,boolean currentOnly) throws Exception {
         List<Content.Program> p=new ArrayList<>();
         if(type==Type.XTREAM) {
             JSONObject r=new JSONObject(Network.text(api("get_short_epg&stream_id="+Network.encode(item.id)+"&limit=8"),4*1024*1024));
             JSONArray a=r.optJSONArray("epg_listings"); if(a==null) return p;
             for(int i=0;i<a.length();i++) {
                 JSONObject e=a.optJSONObject(i); if(e==null) continue;
-                p.add(new Content.Program(decode(str(e,"title")),str(e,"start")+" – "+str(e,"end"),decode(str(e,"description"))));
+                if(currentOnly){
+                    long now=System.currentTimeMillis()/1000;
+                    long start=e.optLong("start_timestamp"),end=e.optLong("stop_timestamp");
+                    if(e.optInt("now_playing")!=1 && !(start>0 && start<=now && now<end))continue;
+                }
+                p.add(new Content.Program(decode(str(e,"title")),str(e,"start")+" - "+str(e,"end"),decode(str(e,"description"))));
             }
             return p;
         }
         if(epgUrl.isEmpty()||item.epgId.isEmpty()) return p;
-        byte[] b=Network.bytes(epgUrl,32*1024*1024);
+        byte[] b=xmlGuide(epgUrl);
         try(InputStream in=Network.unzipIfNeeded(b)) {
             XmlPullParser x=Xml.newPullParser(); x.setInput(in,"UTF-8");
             String title="",description="",start="",stop=""; boolean wanted=false;
             long now=System.currentTimeMillis();
             int event;
-            while((event=x.next())!=XmlPullParser.END_DOCUMENT && p.size()<12) {
+            while((event=x.next())!=XmlPullParser.END_DOCUMENT && p.size()<(currentOnly?1:12)) {
+                if(Thread.currentThread().isInterrupted())break;
                 if(event==XmlPullParser.START_TAG) {
                     if("programme".equals(x.getName())) {
                         wanted=item.epgId.equals(x.getAttributeValue(null,"channel"));
                         start=Content.clean(x.getAttributeValue(null,"start")); stop=Content.clean(x.getAttributeValue(null,"stop"));
                         title=""; description="";
-                        if(xmlTimestamp(stop)<now) wanted=false;
+                        if(wanted && (xmlTimestamp(stop)<=now || currentOnly && xmlTimestamp(start)>now))wanted=false;
                     } else if(wanted&&"title".equals(x.getName())) title=x.nextText();
                     else if(wanted&&"desc".equals(x.getName())) description=x.nextText();
                 } else if(event==XmlPullParser.END_TAG && "programme".equals(x.getName())) {

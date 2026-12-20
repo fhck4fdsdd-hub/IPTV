@@ -1,4 +1,6 @@
-# NightWave IPTV · Version 0.6.0
+# NightWave IPTV · Version 0.7.0
+
+[Änderungen und Testumfang](CHANGELOG.md)
 Eigenständige Android-App für Smartphone und Android TV, Deutsch.
 
 ## Installation der APK (wenn separat mitgeliefert)

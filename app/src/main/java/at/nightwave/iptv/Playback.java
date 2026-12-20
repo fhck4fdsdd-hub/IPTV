@@ -1,0 +1,272 @@
+package at.nightwave.iptv;
+
+import android.app.*;
+import android.content.Intent;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import androidx.media3.common.*;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.PlayerControlView;
+import androidx.media3.ui.PlayerView;
+import java.util.List;
+
+/** One attached video surface per session. Resizing never replaces the media item. */
+final class Playback extends FrameLayout {
+    enum State { IDLE, LOADING, PREVIEW, FULLSCREEN, PAUSED, ERROR }
+    private final Activity host;
+    private final Store store;
+    private final List<Content> queue;
+    private final String seriesKey;
+    private final Runnable back;
+    private final PlayerView video;
+    private final PlayerControlView controls;
+    private final FrameLayout chrome;
+    private final ProgressBar spinner;
+    private final TextView title, prev, next, retry;
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private ExoPlayer player;
+    private State state=State.IDLE;
+    private boolean full, touching, hiding, resumePlay=true;
+    private long position=-1;
+    private int index;
+    java.util.function.Consumer<Content> onChannelChanged;
+    private final Runnable tick=new Runnable(){
+        public void run(){saveProgress();handler.postDelayed(this,8000);}
+    };
+    private final Runnable timeout=this::hide;
+
+    Playback(Activity a,List<Content> items,int start,String series,Runnable exit){
+        super(a);
+        host=a; store=new Store(a); queue=items; index=start; seriesKey=series; back=exit;
+        setBackgroundColor(Color.BLACK);
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+        setDescendantFocusability(FOCUS_AFTER_DESCENDANTS);
+        inflate(a,R.layout.playback,this);
+        video=findViewById(R.id.video);
+        chrome=findViewById(R.id.chrome);
+        controls=findViewById(R.id.controls);
+        controls.setShowNextButton(false);
+        controls.setShowPreviousButton(false);
+        controls.setShowSubtitleButton(true);
+        controls.setShowTimeoutMs(0);
+        controls.show();
+        LinearLayout bar=new LinearLayout(a);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(8),dp(4),dp(8),dp(4));
+        bar.setBackgroundColor(0xa009101c);
+        bar.addView(button("‹ Zurück",back));
+        title=new TextView(a);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(16);
+        title.setSingleLine();
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setPadding(dp(8),0,dp(8),0);
+        bar.addView(title,new LinearLayout.LayoutParams(0,-2,1));
+        prev=button("‹",()->switchItem(index-1));
+        next=button("›",()->switchItem(index+1));
+        prev.setContentDescription("Vorheriger Inhalt");
+        next.setContentDescription("Nächster Inhalt");
+        bar.addView(prev); bar.addView(next);
+        bar.addView(button("Extern",this::externalPlayer));
+        chrome.addView(bar,new LayoutParams(-1,-2,Gravity.TOP));
+        spinner=new ProgressBar(a);
+        addView(spinner,new LayoutParams(dp(34),dp(34),Gravity.CENTER));
+        retry=button("Stream nicht verfügbar · Erneut versuchen",()->start(position,true));
+        addView(retry,new LayoutParams(-2,-2,Gravity.CENTER));
+        retry.setVisibility(GONE);
+        chrome.setVisibility(GONE);
+        video.setFocusable(false);
+        video.setClickable(false);
+        setOnClickListener(v->{if(full) reveal(); else back.run();});
+    }
+    private int dp(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
+    private TextView button(String label,Runnable action){
+        TextView t=new TextView(host);
+        t.setText(label);t.setTextColor(Color.WHITE);t.setTextSize(15);
+        t.setGravity(Gravity.CENTER);t.setPadding(dp(12),dp(10),dp(12),dp(10));
+        t.setMinWidth(dp(44));t.setMinHeight(dp(44));
+        t.setBackground(Ui.row(host,10));t.setFocusable(true);
+        t.setOnClickListener(v->action.run());
+        return t;
+    }
+    Content item(){return queue.get(index);}
+    int index(){return index;}
+    boolean fullscreen(){return full;}
+    long position(){return player==null?position:player.getCurrentPosition();}
+    boolean playing(){return player==null?resumePlay:player.getPlayWhenReady();}
+
+    void fullscreen(boolean value){
+        full=value;
+        setFocusable(value);
+        setFocusableInTouchMode(value);
+        setDescendantFocusability(value?FOCUS_AFTER_DESCENDANTS:FOCUS_BLOCK_DESCENDANTS);
+        setBackground(value?new android.graphics.drawable.ColorDrawable(Color.BLACK):Ui.round(host,Color.BLACK,12));
+        setClipToOutline(!value);
+        immersive();
+        update();
+        if(value){requestFocus();reveal();}
+        else conceal();
+    }
+    private void immersive(){
+        Window window=host.getWindow();
+        if(Build.VERSION.SDK_INT>=30){
+            window.setDecorFitsSystemWindows(!full);
+            WindowInsetsController c=window.getInsetsController();
+            if(c==null)return;
+            if(full){
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                c.hide(WindowInsets.Type.systemBars());
+            }else c.show(WindowInsets.Type.systemBars());
+        }else window.getDecorView().setSystemUiVisibility(full?
+            SYSTEM_UI_FLAG_FULLSCREEN|SYSTEM_UI_FLAG_HIDE_NAVIGATION|SYSTEM_UI_FLAG_IMMERSIVE_STICKY|
+            SYSTEM_UI_FLAG_LAYOUT_STABLE|SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN|SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION:0);
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(!full)return;
+        handler.removeCallbacks(timeout);
+        if(focused){immersive();schedule();}
+    }
+    private void schedule(){
+        handler.removeCallbacks(timeout);
+        if(full && !touching && state==State.FULLSCREEN && hasWindowFocus() && chrome.isShown())
+            handler.postDelayed(timeout,3000);
+    }
+    private void reveal(){
+        if(!full || state==State.ERROR)return;
+        if(chrome.getVisibility()!=VISIBLE || hiding){
+            chrome.animate().cancel(); hiding=false;
+            chrome.setVisibility(VISIBLE);
+            chrome.animate().alpha(1).setDuration(140).start();
+            View play=controls.findViewById(androidx.media3.ui.R.id.exo_play_pause);
+            if(play!=null)play.requestFocus();
+        }
+        schedule();
+    }
+    private void conceal(){
+        handler.removeCallbacks(timeout);
+        chrome.animate().cancel(); hiding=false;
+        chrome.setAlpha(0);chrome.setVisibility(GONE);
+        if(full)requestFocus();
+    }
+    private void hide(){
+        if(!full || !hasWindowFocus() || touching || state!=State.FULLSCREEN)return;
+        hiding=true;
+        chrome.animate().alpha(0).setDuration(160).withEndAction(this::conceal).start();
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        if(full){
+            int action=e.getActionMasked();
+            touching=action!=MotionEvent.ACTION_UP && action!=MotionEvent.ACTION_CANCEL;
+            boolean hidden=chrome.getVisibility()!=VISIBLE;
+            reveal();
+            if(hidden && state!=State.ERROR && action==MotionEvent.ACTION_DOWN)return true;
+        }
+        return super.dispatchTouchEvent(e);
+    }
+    @Override public boolean dispatchKeyEvent(KeyEvent e){
+        if(full && e.getAction()==KeyEvent.ACTION_DOWN && e.getKeyCode()!=KeyEvent.KEYCODE_BACK){
+            int key=e.getKeyCode();
+            if(key==KeyEvent.KEYCODE_CHANNEL_UP || key==KeyEvent.KEYCODE_CHANNEL_DOWN){
+                switchItem(index+(key==KeyEvent.KEYCODE_CHANNEL_UP?1:-1));return true;
+            }
+            boolean hidden=chrome.getVisibility()!=VISIBLE;
+            reveal();
+            if(controls.dispatchMediaKeyEvent(e))return true;
+            if(hidden && state!=State.ERROR && (key==KeyEvent.KEYCODE_ENTER ||
+                key>=KeyEvent.KEYCODE_DPAD_UP && key<=KeyEvent.KEYCODE_DPAD_CENTER))return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+    private void update(){
+        if(player==null)render(State.IDLE);
+        else if(player.getPlayerError()!=null)render(State.ERROR);
+        else if(!player.getPlayWhenReady() || player.getPlaybackState()==Player.STATE_ENDED)render(State.PAUSED);
+        else if(player.getPlaybackState()!=Player.STATE_READY)render(State.LOADING);
+        else render(full?State.FULLSCREEN:State.PREVIEW);
+    }
+    void render(State nextState){
+        State before=state;
+        state=nextState;
+        setKeepScreenOn(state==State.LOADING || state==State.FULLSCREEN || state==State.PREVIEW);
+        spinner.setVisibility(state==State.LOADING?VISIBLE:GONE);
+        retry.setVisibility(state==State.ERROR?VISIBLE:GONE);
+        if(state==State.ERROR){conceal();if(full)retry.requestFocus();}
+        else if(state!=before && full){
+            if(state==State.PAUSED || before==State.IDLE || before==State.ERROR)reveal();
+            schedule();
+        }
+    }
+    void start(long offset,boolean play){
+        position=offset;resumePlay=play;
+        if(player==null){
+            player=new ExoPlayer.Builder(host).build();
+            video.setPlayer(player); controls.setPlayer(player);
+            player.setAudioAttributes(AudioAttributes.DEFAULT,true);
+            player.setHandleAudioBecomingNoisy(true);
+            player.addListener(new Player.Listener(){
+                @Override public void onEvents(Player source,Player.Events events){
+                    if(player!=source)return;
+                    update();
+                    if(state==State.ERROR)position=source.getCurrentPosition();
+                    if(events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) && source.getPlaybackState()==Player.STATE_ENDED){
+                        saveProgress();
+                        int ended=index;
+                        if(item().kind==Content.Kind.EPISODE)handler.post(()->{
+                            if(player==source && index==ended && source.getPlaybackState()==Player.STATE_ENDED)switchItem(ended+1);
+                        });
+                    }
+                }
+            });
+            if(item().kind!=Content.Kind.LIVE)handler.postDelayed(tick,8000);
+        }
+        Content content=item();
+        title.setText(content.title);
+        prev.setVisibility(index>0?VISIBLE:GONE);
+        next.setVisibility(index+1<queue.size()?VISIBLE:GONE);
+        player.setMediaItem(MediaItem.fromUri(content.url));
+        long resume=offset>=0?offset:store.position(content.key());
+        if(content.kind!=Content.Kind.LIVE && resume>0)player.seekTo(resume);
+        player.setPlayWhenReady(play);
+        player.prepare();
+        update();if(full)reveal();
+    }
+    void stop(){
+        if(player==null)return;
+        saveProgress();position=position();resumePlay=playing();
+        ExoPlayer old=player;player=null;
+        handler.removeCallbacksAndMessages(null);
+        chrome.animate().cancel();
+        controls.setPlayer(null);video.setPlayer(null);
+        old.release();update();
+    }
+    private void switchItem(int target){
+        if(target<0 || target>=queue.size() || player==null)return;
+        if(!Network.webUrl(queue.get(target).url))return;
+        saveProgress();index=target;start(-1,true);
+        if(onChannelChanged!=null)onChannelChanged.accept(item());
+    }
+    private void externalPlayer(){
+        if(queue==null||queue.isEmpty()||!Network.webUrl(queue.get(index).url))return;
+        Content item=queue.get(index);
+        new AlertDialog.Builder(host).setTitle("Externen Videoplayer verwenden?")
+            .setMessage("Die Stream-Adresse kann Anbieter-Zugangsdaten enthalten. Nur an eine vertrauenswürdige, auf deinem Gerät installierte Player-App weitergeben. Der Fortschritt im externen Player wird nicht in NightWave gespeichert.")
+            .setNegativeButton("Abbrechen",null).setPositiveButton("Player auswählen",(d,w)->{
+                try{
+                    saveProgress();
+                    if(player!=null){player.pause();}
+                    Intent play=new Intent(Intent.ACTION_VIEW);play.setDataAndType(Uri.parse(item.url),"video/*");
+                    host.startActivity(Intent.createChooser(play,"Videoplayer auswählen"));
+                }catch(Exception e){Toast.makeText(host,"Kein kompatibler externer Videoplayer verfügbar.",Toast.LENGTH_LONG).show();}
+            }).show();
+    }
+    private void saveProgress() {
+        if(player==null||queue.isEmpty()||queue.get(index).kind==Content.Kind.LIVE)return;
+        long duration=player.getDuration(),position=player.getCurrentPosition();
+        if(duration>0&&duration!=C.TIME_UNSET){store.progress(queue.get(index).key(),position,duration);if(!seriesKey.isEmpty()&&position>3000&&position<duration-10000)store.seriesProgress(seriesKey,true);}
+    }
+}

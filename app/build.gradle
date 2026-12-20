@@ -1,5 +1,11 @@
 plugins { id 'com.android.application' }
 android {
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+        }
+    }
     namespace 'at.nightwave.iptv'
     compileSdk 35
     buildToolsVersion '35.0.0'
@@ -7,8 +13,8 @@ android {
         applicationId 'at.nightwave.iptv'
         minSdk 26
         targetSdk 34
-        versionCode 6
-        versionName '0.6.0'
+        versionCode 7
+        versionName '0.7.0'
     }
     signingConfigs {
         debug {
@@ -26,6 +32,8 @@ android {
     }
 }
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
     implementation 'androidx.media3:media3-exoplayer:1.5.1'
     implementation 'androidx.media3:media3-exoplayer-hls:1.5.1'
     implementation 'androidx.media3:media3-exoplayer-dash:1.5.1'

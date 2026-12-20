@@ -72,7 +72,19 @@ public final class MainActivity extends Activity {
         super.onResume();
         if(root!=null&&!setup&&!loading) {if(detail&&displayedDetail!=null&&detailData!=null)drawDetail(displayedDetail,detailData,"");else render();}
     }
-    @Override protected void onStop() { closePairing(true);super.onStop(); }
+    private LiveStage stage;
+    @Override public void onConfigurationChanged(Configuration config){
+        super.onConfigurationChanged(config);
+        if(stage!=null && stage.active())stage.resize(config.screenWidthDp>=600);
+        else if(!loading && !setup){
+            if(detail && detailData!=null)drawDetail(displayedDetail,detailData,"");
+            else render();
+        }
+    }
+    @Override protected void onStop() {
+        if(stage!=null)stage.close();
+        closePairing(true);super.onStop();
+    }
     @Override protected void onDestroy() { generation++;closePairing(true);cancelImport();worker.shutdownNow();cacheWorker.shutdown();super.onDestroy(); }
     void cancelImport(){if(importSession!=null){importSession.cancel();importSession=null;}if(importTask!=null){importTask.cancel(true);importTask=null;}}
     static boolean sameProvider(Provider a,Provider b){
@@ -214,9 +226,10 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(width<0?width:dp(width),h<0?h:dp(h));p.rightMargin=dp(12);l.addView(v,p);
     }
     void shell(boolean nav) {
+        if(stage!=null)stage.close();
         root=vertical(); root.setBackgroundColor(BG); open(root);
         root.setPadding(dp(tv?44:14),dp(tv?18:10),dp(tv?44:14),0);
-        setContentView(root);
+        stage=null;
         if(!nav)screen=null;
         LinearLayout bar=horizontal(); open(bar); bar.setPadding(dp(6),dp(6),dp(6),dp(6));
         bar.addView(brand(nav),new LinearLayout.LayoutParams(-2,-2));
@@ -237,13 +250,20 @@ public final class MainActivity extends Activity {
             TextView more=button("•••",this::showMenu,false); more.setTag("f:nav:menu"); more.setContentDescription("Menü");
             more.setPadding(0,0,0,0); bar.addView(more,new LinearLayout.LayoutParams(dp(52),dp(44)));
         }
-        add(root,bar,-1,-2,4);
+        if(nav && !tv){
+            HorizontalScrollView strip=new HorizontalScrollView(this);
+            strip.setHorizontalScrollBarEnabled(false);
+            strip.addView(bar);
+            add(root,strip,-1,-2,4);
+        }else add(root,bar,-1,-2,4);
         scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setClipToPadding(false);scroll.setVerticalScrollBarEnabled(false);
         scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
         body=vertical(); open(body);
         int side=!nav&&tv?Math.max(10,(contentWidthDp()-720)/2):10;
         body.setPadding(dp(side),dp(10),dp(side),dp(48));
-        scroll.addView(body,new ScrollView.LayoutParams(-1,-2));root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
+        stage=new LiveStage(this,root,scroll);
+        setContentView(stage);
     }
     View brand(boolean nav) {
         LinearLayout b=horizontal(); b.setPadding(dp(8),dp(6),dp(18),dp(6));
@@ -802,6 +822,7 @@ public final class MainActivity extends Activity {
         TextView title=cardTitle(i.title,1);LinearLayout.LayoutParams tp=new LinearLayout.LayoutParams(-1,-2);tp.topMargin=dp(10);card.addView(title,tp);
         card.addView(cardSub(i.group),new LinearLayout.LayoutParams(-1,-2));
         Ui.bindFocus(card,frame,1.06f,dp(8));
+        if(i.kind==Content.Kind.LIVE)stage.bind(card,i);
         card.setContentDescription(i.title+", "+i.group);
         return card;
     }
@@ -829,8 +850,8 @@ public final class MainActivity extends Activity {
         r.addView(words,new LinearLayout.LayoutParams(0,-2,1));
         if(store.favorite(i.key())){TextView star=text("★",16,ACCENT,false);star.setPadding(0,0,dp(14),0);r.addView(star);}
         r.addView(text("›",24,MUTED,false));
-        r.setOnClickListener(v->showDetail(i));
         Ui.bindFocus(r,r,1.015f,dp(4));
+        stage.bind(r,i);
         r.setContentDescription(i.title+", "+i.group);
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(10);into.addView(r,p);
     }
@@ -850,6 +871,7 @@ public final class MainActivity extends Activity {
         if(!i.description.isEmpty()){TextView d=text(i.description,15,Ui.TEXT2,false);d.setMaxLines(3);d.setEllipsize(TextUtils.TruncateAt.END);d.setLineSpacing(0,1.15f);add(info,d,-1,-2,14);}
         LinearLayout actions=horizontal();open(actions);actions.setPadding(0,dp(6),0,dp(6));
         TextView openBtn=button(i.kind==Content.Kind.LIVE?"▶  Sender öffnen":resume?"▶  "+remainingLabel(i):"Details ansehen",()->showDetail(i),true);
+        if(i.kind==Content.Kind.LIVE)stage.bind(openBtn,i);
         openBtn.setTag("f:hero:open");beside(actions,openBtn,-2,-2);
         TextView fav=button(store.favorite(i.key())?"★  Favorit":"☆  Zu Favoriten",null,false);
         fav.setOnClickListener(v->{boolean now=!store.favorite(i.key());store.favorite(i.key(),now);fav.setText(now?"★  Favorit":"☆  Zu Favoriten");});
@@ -892,14 +914,17 @@ public final class MainActivity extends Activity {
         hero.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout content=horizontal();content.setGravity(Gravity.TOP);open(content);content.setPadding(dp(28),dp(26),dp(28),dp(26));
         int pw=tv?170:130;
+        boolean compact=getResources().getConfiguration().screenWidthDp<560;
+        if(compact)content.setPadding(dp(16),dp(18),dp(16),dp(18));
         FrameLayout poster=new FrameLayout(this);poster.setBackground(Ui.round(this,live?Ui.LOGO_TILE:PANEL2,16));poster.setClipToOutline(true);poster.setElevation(dp(12));
         poster.addView(placeholder(kindLabel(i)),new FrameLayout.LayoutParams(-1,-1));
         ImageView pi=new ImageView(this);
         if(live){pi.setScaleType(ImageView.ScaleType.FIT_CENTER);pi.setPadding(dp(22),dp(22),dp(22),dp(22));}else pi.setScaleType(ImageView.ScaleType.CENTER_CROP);
         poster.addView(pi,new FrameLayout.LayoutParams(-1,-1));
         Art.load(pi,Provider.first(i.image,d.image),dp(posterW()),dp(posterH()));
-        content.addView(poster,new LinearLayout.LayoutParams(dp(pw),dp(live?pw*9/16:pw*3/2)));
+        if(!compact)content.addView(poster,new LinearLayout.LayoutParams(dp(pw),dp(live?pw*9/16:pw*3/2)));
         LinearLayout info=vertical();open(info);info.setPadding(dp(28),0,0,0);
+        if(compact)info.setPadding(0,0,0,0);
         TextView k=text(live?"LIVE TV":kindLabel(i),13,ACCENT,true);k.setLetterSpacing(0.08f);add(info,k,-1,-2,6);
         TextView title=text(d.title,tv?32:27,TEXT,true);title.setMaxLines(2);title.setEllipsize(TextUtils.TruncateAt.END);add(info,title,-1,-2,8);
         String meta=joinMeta(i.group,d.year,ratingLabel(d.rating).isEmpty()?"":"★ "+ratingLabel(d.rating),d.duration);
@@ -991,6 +1016,19 @@ public final class MainActivity extends Activity {
         r.setContentDescription(e.title);
         add(body,r,-1,-2,10);
     }
+    Future<?> nowPlaying(Content item,java.util.function.Consumer<String> display){
+        Provider source=provider;
+        String url=catalog.epgUrl;
+        if(source==null || source.type!=Provider.Type.XTREAM && (url.isEmpty() || item.epgId.isEmpty()))return null;
+        return worker.submit(()->{
+            try{
+                Thread.sleep(400);
+                String title=source.currentTitle(item,url);
+                if(!Thread.currentThread().isInterrupted())ui.post(()->display.accept(title));
+            }catch(InterruptedException e){Thread.currentThread().interrupt();}
+            catch(Exception unavailable){ /* Keep channel group as fallback. */ }
+        });
+    }
     void showPrograms(Content item) {
         final int request=generation;ProgressDialog dialog=new ProgressDialog(this);dialog.setMessage("Programm wird geladen …");dialog.setCancelable(true);dialog.show();
         worker.execute(()->{
@@ -1003,6 +1041,7 @@ public final class MainActivity extends Activity {
         });
     }
     void play(List<Content> list,int index) {
+        if(stage!=null)stage.close();
         Content item=list.get(index);
         if(item.kind==Content.Kind.LIVE){List<Content> all=kind(Content.Kind.LIVE);int found=all.indexOf(item);if(found>=0){list=all;index=found;}}if(!Network.webUrl(item.url)){toast("Keine gültige Stream-Adresse vorhanden.");return;}
         Intent intent=new Intent(this,PlayerActivity.class);
@@ -1013,6 +1052,7 @@ public final class MainActivity extends Activity {
         startActivity(intent);
     }
     @Override public void onBackPressed() {
+        if(stage!=null && stage.back())return;
         generation++;
         if(loading){cancelImport();loading=false;showSetup(provider!=null);}
         else if(setup&&provider!=null&&!items.isEmpty())render();
