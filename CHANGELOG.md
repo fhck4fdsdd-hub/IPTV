@@ -1,3 +1,9 @@
+# NightWave IPTV 0.16.0
+
+- Online-Sportkalender mit Fußball und Darts für heute und morgen. Sender und Aufnahmeplanung bleiben unter „Heute im TV“ erreichbar.
+- Transparente Bibliotheksleiste mit abgerundeter Außenkante.
+- Automatisches Nachladen beim vertikalen Scrollen durch Kategorien und Listen.
+
 # NightWave IPTV 0.15.0
 
 - Fünf Bibliotheksbereiche mit separaten Symbolen für Suche, Aufnahmen und Einstellungen. VPN-Anzeige entfernt.

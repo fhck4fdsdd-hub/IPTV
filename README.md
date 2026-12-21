@@ -1,4 +1,4 @@
-# NightWave IPTV · Version 0.15.0
+# NightWave IPTV · Version 0.16.0
 
 Nach der Einrichtung wählst du beim App-Start dein lokales Profil. Das Hauptprofil übernimmt die bisherigen Favoriten und Wiedergabestände. Unter „Einstellungen → Profil“ lassen sich weitere Profile anlegen, auswählen und umbenennen. Anbieter, PIN-Schutz, Aufnahmen und Geräteeinstellungen bleiben gemeinsam.
 
@@ -10,7 +10,11 @@ Bei vorhandener Folge kannst du im eingeblendeten Player oben direkt „Nächste
 
 In der Bibliothek erreichst du über „Aktuelles“ mit ↑ die Lupe. Mit → geht es weiter zu Aufnahmen und Einstellungen. Unter dem Zahnrad findest du auch den Profilwechsel.
 
-„Sport heute“ zeigt laufende und später am selben Tag beginnende Übertragungen aus dem EPG. OK öffnet Details und Aufnahmeplanung. Laufende Sendungen kannst du dort direkt ansehen. „Jetzt“ bezieht sich auf den Sendeplan. Titel, Kategorien und Sendernamen helfen bei der Zuordnung, deshalb können Einträge fehlen oder falsch zugeordnet sein. Gesperrte Sender bleiben ausgeblendet. Wenn das automatische XMLTV keine Treffer liefert, prüft NightWave bei Xtream zusätzlich bis zu zwölf Sportsender einzeln.
+Der Sportkalender auf „Aktuelles“ lädt Fußballtermine von ESPN und Dartstermine von TheSportsDB für heute und morgen. Bei fehlenden Fußballterminen wird auch TheSportsDB abgefragt. An diese Dienste gehen Datums- und Sportabfragen sowie gegebenenfalls Abrufe von Vereinswappen. IPTV-Zugangsdaten werden dabei nicht übertragen. Die App speichert die Termine bis zu 15 Minuten im Arbeitsspeicher. Uhrzeiten folgen der Gerätezeitzone. Für manche Turniere liegen nur Tagesangaben vor. Die Auswahl kann unvollständig sein.
+
+„Heute im TV“ zeigt laufende und später am selben Tag beginnende Übertragungen aus dem EPG. OK öffnet Details und Aufnahmeplanung. Laufende Sendungen kannst du dort direkt ansehen. „Jetzt“ bezieht sich auf den Sendeplan. Titel, Kategorien und Sendernamen helfen bei der Zuordnung, deshalb können Einträge fehlen oder falsch zugeordnet sein. Gesperrte Sender bleiben ausgeblendet. Wenn das automatische XMLTV keine Treffer liefert, prüft NightWave bei Xtream zusätzlich bis zu zwölf Sportsender einzeln.
+
+Beim Scrollen werden weitere Kategorien, Filme, Serien und Sender automatisch eingeblendet.
 
 Im Live-TV öffnet „Kategorien“ die Sendergruppen und Sortierung. Der Fokus startet auf einem Sender. Mit OK öffnest du die Vorschau und mit erneutem OK das Vollbild. Rechts wählst du Sendungen auf der Zeitleiste aus. OK zeigt Details und Aufnahmeoptionen. Links gehst du zurück bis zum Sender und von dort ins Seitenmenü. Auf dem Touchscreen kannst du Sender oder Sendungen direkt antippen. Unter „Einstellungen → EPG-Quelle“ kannst du die automatische Programmquelle durch eine XMLTV-URL ersetzen.
 

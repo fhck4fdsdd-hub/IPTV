@@ -282,15 +282,21 @@ public final class MainActivity extends Activity {
     void beside(LinearLayout l,View v,int width,int h) {
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(width<0?width:dp(width),h<0?h:dp(h));p.rightMargin=dp(12);l.addView(v,p);
     }
-    private Future<?> sportScan;
+    private Future<?> sportScan,fixtureScan;
+    private Runnable refreshFixtures;
     private Runnable refreshSport;
     private final Handler sportClock=new Handler(Looper.getMainLooper());
     private void stopSports(){
+        if(fixtureScan!=null)fixtureScan.cancel(true);
+        if(refreshFixtures!=null)sportClock.removeCallbacks(refreshFixtures);
+        fixtureScan=null;refreshFixtures=null;
         if(sportScan!=null)sportScan.cancel(true);
         if(refreshSport!=null)sportClock.removeCallbacks(refreshSport);
         sportScan=null;refreshSport=null;
     }
+    private final List<Runnable> pageChecks=new ArrayList<>();
     void shell(boolean nav) {
+        pageChecks.clear();
         stopSports();
         if(stage!=null)stage.close();
         root=vertical(); root.setBackgroundColor(BG); open(root);
@@ -586,12 +592,99 @@ public final class MainActivity extends Activity {
         }
         restoreFocus();
     }
+    private void fixturesRow(){
+        LinearLayout panel=vertical();open(panel);add(body,panel,-1,-2,0);
+        sectionTitle(panel,"Sportkalender","Heute & morgen");
+        add(panel,text("Termine werden geladen …",14,Ui.MUTED,false),-1,132,12);
+        refreshFixtures=new Runnable(){
+            String shown="";
+            public void run(){
+                Runnable again=this;
+                fixtureScan=worker.submit(()->{
+                    List<Fixtures> games=Fixtures.upcoming(java.time.ZonedDateTime.now());
+                    if(Thread.currentThread().isInterrupted())return;
+                    runOnUiThread(()->{
+                        if(refreshFixtures!=again)return;
+                        java.time.LocalDate today=java.time.LocalDate.now();
+                        StringBuilder key=new StringBuilder(today.toString());
+                        for(Fixtures f:games)key.append('/').append(f.id).append(f.clock());
+                        if(!shown.contentEquals(key)){
+                            shown=key.toString();
+                            View old=panel.findFocus();
+                            Object tag=old==null?null:old.getTag();
+                            panel.removeAllViews();
+                            sectionTitle(panel,"Sportkalender","Heute & morgen");
+                            if(games.isEmpty()){
+                                add(panel,text("Keine Online-Termine verfügbar",14,Ui.MUTED,false),-1,-2,14);
+                            }else{
+                                LinearLayout row=rowStrip(panel);
+                                int width=Math.min(374,contentWidthDp()-32);
+                                for(Fixtures game:games)addCard(row,fixtureCard(game,today),width);
+                                lockEdges(row);
+                                if(old!=null){
+                                    View next=panel.findViewWithTag(tag);
+                                    (next==null?row.getChildAt(0):next).requestFocus();
+                                }
+                            }
+                        }
+                        sportClock.postDelayed(again,60000);
+                    });
+                });
+            }
+        };
+        refreshFixtures.run();
+    }
+    private LinearLayout fixtureCard(Fixtures f,java.time.LocalDate today){
+        LinearLayout card=vertical();
+        card.setTag("f:fixture:"+f.id);card.setFocusable(true);
+        int accent=f.darts?0xffefb890:Ui.ACCENT;
+        GradientDrawable surface=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{f.darts?0xff392a24:0xff18332e,0xff141619,0xff111214});
+        surface.setCornerRadius(dp(18));surface.setStroke(dp(1),0x24ffffff);
+        card.setBackground(surface);card.setForeground(Ui.focusForeground(this,18));
+        Ui.bindFocus(card,card,1.035f,2);
+        card.setPadding(dp(15),dp(13),dp(15),dp(13));
+        String league=(f.darts?"DARTS":"FUSSBALL")+(f.league.isEmpty()?"":"   /   "+f.league);
+        TextView header=text(league,12,accent,true);
+        header.setSingleLine();header.setEllipsize(TextUtils.TruncateAt.END);
+        add(card,header,-1,-2,10);
+        LinearLayout line=horizontal(),teams=vertical();
+        line.addView(teams,new LinearLayout.LayoutParams(0,-2,1));
+        fixtureTeam(teams,f.home,f.homeBadge,f.away.isEmpty()?2:1);
+        if(!f.away.isEmpty())fixtureTeam(teams,f.away,f.awayBadge,1);
+        View rule=new View(this);rule.setBackgroundColor(0x35ffffff);line.addView(rule,dp(1),dp(50));
+        LinearLayout date=vertical();date.setGravity(Gravity.CENTER_HORIZONTAL);
+        date.addView(text(f.day.equals(today)?"Heute":"Morgen",12,Ui.MUTED,true));
+        date.addView(text(f.clock(),17,Ui.TEXT,true));
+        line.addView(date,dp(74),-2);
+        card.addView(line);
+        card.setOnClickListener(v->{
+            String title=f.home+(f.away.isEmpty()?"":"  –  "+f.away);
+            String timing=f.day.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd.MM.",Locale.GERMANY))
+                +(f.kickoff==null?"   ·   Uhrzeit offen":"   ·   "+f.clock()+" Uhr");
+            new AlertDialog.Builder(this).setTitle(title).setMessage(league+"\n"+timing+
+                (f.venue.isEmpty()?"":"\n"+f.venue)+"\n\nSpielplan von "+f.source()+". Übertragungen findest du im TV-Programm.")
+                .setPositiveButton("Live TV",(d,w)->select("Live-TV")).setNegativeButton("Zurück",null).show();
+        });
+        return card;
+    }
+    private void fixtureTeam(LinearLayout into,String name,String badge,int lines){
+        LinearLayout row=horizontal();
+        if(!badge.isEmpty()){
+            ImageView image=new ImageView(this);
+            image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            row.addView(image,dp(24),dp(24));Art.load(image,badge,dp(24),dp(24));
+        }
+        TextView title=text(name,16,Ui.TEXT,true);title.setMaxLines(lines);
+        title.setPadding(dp(badge.isEmpty()?0:9),0,dp(6),0);title.setEllipsize(TextUtils.TruncateAt.END);
+        row.addView(title,new LinearLayout.LayoutParams(0,-2,1));into.addView(row,-1,dp(34*lines));
+    }
     private void sportRow(List<Content> live){
         Provider source=provider;
         String url=guideUrl();
         List<Content> channels=new ArrayList<>(live);
         LinearLayout holder=vertical();open(holder);add(body,holder,-1,-2,0);
-        sectionTitle(holder,"Sport heute","EPG wird geladen …");
+        sectionTitle(holder,"Heute im TV","EPG wird geladen …");
         refreshSport=new Runnable(){
             String signature="";
             @Override public void run(){
@@ -620,7 +713,7 @@ public final class MainActivity extends Activity {
         View focus=holder.findFocus();
         Object tag=focus==null?null:focus.getTag();
         holder.removeAllViews();
-        sectionTitle(holder,"Sport heute",events.isEmpty()?"":events.size()==1?"1 Übertragung":events.size()+" Übertragungen");
+        sectionTitle(holder,"Heute im TV",events.isEmpty()?"":events.size()==1?"1 Übertragung":events.size()+" Übertragungen");
         if(events.isEmpty()){
             TextView empty=button("Keine Sporttermine im EPG   ·   Quelle prüfen",this::guideSettings,false);
             empty.setTag("f:sport:empty");add(holder,empty,-2,-2,14);
@@ -670,7 +763,10 @@ public final class MainActivity extends Activity {
         Content featured=null;
         for(Content c:prog)if(c.kind==Content.Kind.MOVIE||c.kind==Content.Kind.SERIES){featured=c;break;}
         if(featured==null)featured=!movies.isEmpty()?movies.get(0):!series.isEmpty()?series.get(0):!live.isEmpty()?live.get(0):null;
-        if(provider!=null && !live.isEmpty())sportRow(live);
+        if(provider!=null){
+            fixturesRow();
+            if(!live.isEmpty())sportRow(live);
+        }
         if(featured!=null)hero(featured,prog.contains(featured));
         wideRow(body,"Weiterschauen",prog,()->select("Weiter ansehen"),"continue");
         List<Content> favLive=new ArrayList<>(),favOther=new ArrayList<>();
@@ -765,7 +861,7 @@ public final class MainActivity extends Activity {
                 }
                 wideRow(body,"Weiterschauen",cont,()->select("Weiter ansehen"),"continue");
             }
-            incremental(body,rows.size(),CATEGORY_STEP,"Weitere Kategorien","rows",(holder,from,to)->{
+            incremental(body,rows.size(),CATEGORY_STEP,"rows",(holder,from,to)->{
                 for(int n=from;n<to;n++){String name=rows.get(n);List<Content> list=groups.get(name);posterRow(holder,name,list,()->openCategory(name,list),"row:"+name);}
             });
         } else {
@@ -857,30 +953,52 @@ public final class MainActivity extends Activity {
         if(all!=null&&list.size()>ROW_LIMIT)addCard(r,moreCard(all,section,wideW(),wideH()),wideW());
         lockEdges(r);
     }
-    // Builds long lists step by step instead of all at once; "load more" keeps the current focus position.
-    void incremental(LinearLayout into,int total,int step,String label,String section,Builder builder) {
+    // Prefetch one page near the bottom, leaving focus on the current poster.
+    void incremental(LinearLayout into,int total,int step,String section,Builder builder) {
         LinearLayout holder=vertical();open(holder);add(into,holder,-1,-2,0);
         final String memory=screen+"#"+section;
+        final ScrollView viewport=scroll;
         final int[] count={0};
-        TextView more=button(label,()->{},false);more.setTag("f:loadmore:"+section);
         Runnable grow=()->{
             int from=count[0],to=Math.min(total,from+step);
             builder.build(holder,from,to);count[0]=to;shownMemory.put(memory,to);
-            more.setVisibility(to<total?View.VISIBLE:View.GONE);
-            more.setText(label+"  ·  "+(total-to)+" weitere");
         };
-        more.setOnClickListener(v->{int before=holder.getChildCount();grow.run();if(holder.getChildCount()>before)holder.getChildAt(before).requestFocus();});
-        Integer remembered=shownMemory.get(memory);
-        int target=Math.min(total,Math.max(step,remembered==null?0:remembered));
+        int target=Math.min(total,Math.max(step,shownMemory.getOrDefault(memory,0)));
         while(count[0]<target)grow.run();
-        if(total==0)more.setVisibility(View.GONE);
-        add(into,more,-2,-2,12);
+        if(count[0]>=total)return;
+        class Prefetch implements Runnable {
+            boolean queued;
+            public void onScrollChanged(){
+                if(!queued && count[0]<total){queued=true;holder.post(this);}
+            }
+            public void run(){
+                queued=false;
+                if(!holder.isAttachedToWindow() || viewport!=scroll || holder.getHeight()==0 || count[0]>=total)return;
+                android.graphics.Rect bounds=new android.graphics.Rect();
+                holder.getDrawingRect(bounds);
+                viewport.offsetDescendantRectToMyCoords(holder,bounds);
+                if(bounds.bottom<=viewport.getScrollY()+viewport.getHeight()+Math.max(dp(160),viewport.getHeight()/2))
+                    grow.run();
+            }
+        }
+        Prefetch fetch=new Prefetch();
+        holder.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fetch.onScrollChanged());
+        pageChecks.add(fetch::onScrollChanged);
+        viewport.setOnScrollChangeListener((v,x,y,oldX,oldY)->{
+            if(viewport==scroll)for(Runnable check:pageChecks)check.run();
+        });
+        holder.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(View v){fetch.onScrollChanged();}
+            public void onViewDetachedFromWindow(View v){
+                v.removeCallbacks(fetch);
+            }
+        });
     }
     void posterGrid(LinearLayout into,List<Content> list,String section) {
         if(list.isEmpty()){message(into,"Keine passenden Inhalte vorhanden.");return;}
         int gap=18,w=posterW();
         int cols=Math.max(2,(contentWidthDp()+gap)/(w+gap));
-        incremental(into,list.size(),cols*GRID_ROWS_STEP,"Mehr anzeigen",section,(holder,from,to)->{
+        incremental(into,list.size(),cols*GRID_ROWS_STEP,section,(holder,from,to)->{
             for(int n=from;n<to;){
                 LinearLayout r=horizontal();r.setGravity(Gravity.TOP);open(r);r.setPadding(dp(6),dp(12),0,dp(10));
                 for(int c=0;c<cols&&n<to;c++,n++)addCard(r,posterCard(list.get(n),section),w);
@@ -890,7 +1008,7 @@ public final class MainActivity extends Activity {
     }
     void guideList(LinearLayout into,List<Content> list,String section) {
         if(list.isEmpty()){message(into,"Keine Sender vorhanden.");return;}
-        incremental(into,list.size(),LIST_STEP,"Weitere Sender",section,(holder,from,to)->{
+        incremental(into,list.size(),LIST_STEP,section,(holder,from,to)->{
             for(int n=from;n<to;n++)guideRow(holder,list.get(n),section);
         });
     }

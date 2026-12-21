@@ -1,0 +1,129 @@
+package at.nightwave.iptv;
+
+import java.time.*;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
+import java.util.concurrent.TimeUnit;
+import okhttp3.*;
+import org.json.*;
+
+final class Fixtures {
+    private static final OkHttpClient client=new OkHttpClient.Builder()
+        .callTimeout(5,TimeUnit.SECONDS).followRedirects(false).build();
+    private static final Map<String,List<Fixtures>> days=new HashMap<>();
+    private static long expires;
+    final String id,league,home,away,homeBadge,awayBadge,venue;
+    final LocalDate day;
+    final ZonedDateTime kickoff;
+    final boolean darts;
+    private static String field(JSONObject obj,String key){
+        return obj.isNull(key)?"":obj.optString(key).trim();
+    }
+    private static String badge(JSONObject obj,String key){
+        String url=field(obj,key);
+        return url.startsWith("https://r2.thesportsdb.com/images/media/team/badge/")?url+"/tiny":"";
+    }
+    private Fixtures(JSONObject obj,ZoneId zone){
+        id=field(obj,"idEvent");
+        darts="Darts".equalsIgnoreCase(field(obj,"strSport"));
+        league=field(obj,"strLeague");
+        venue=field(obj,"strVenue");
+        String team=field(obj,"strHomeTeam");
+        home=team.isEmpty()?field(obj,"strEvent"):team;
+        away=field(obj,"strAwayTeam");
+        homeBadge=badge(obj,"strHomeTeamBadge");awayBadge=badge(obj,"strAwayTeamBadge");
+        LocalDate date=LocalDate.parse(field(obj,"dateEvent"));
+        String time=field(obj,"strTime").replace("Z","");
+        kickoff=time.isEmpty() || (darts && LocalTime.parse(time).equals(LocalTime.MIDNIGHT))
+            ?null:date.atTime(LocalTime.parse(time)).atZone(ZoneOffset.UTC).withZoneSameInstant(zone);
+        day=kickoff==null?date:kickoff.toLocalDate();
+    }
+    private static String logo(JSONObject team){
+        String url=field(team,"logo");
+        return url.startsWith("https://a.espncdn.com/i/teamlogos/soccer/")?url:"";
+    }
+    private Fixtures(JSONObject event,JSONObject host,JSONObject guest,ZoneId zone) throws JSONException{
+        id="espn-"+event.getString("id");darts=false;
+        kickoff=OffsetDateTime.parse(event.getString("date")).atZoneSameInstant(zone);
+        day=kickoff.toLocalDate();
+        home=field(host,"displayName");away=field(guest,"displayName");
+        homeBadge=logo(host);awayBadge=logo(guest);
+        JSONObject location=event.getJSONArray("competitions").getJSONObject(0).optJSONObject("venue");
+        venue=location==null?"":field(location,"fullName");
+        JSONObject season=event.optJSONObject("season");
+        league=season==null?"":field(season,"slug").replaceFirst("^[0-9-]+","").replace('-',' ').toUpperCase(Locale.ROOT);
+    }
+    String source(){return id.startsWith("espn-")?"ESPN":"TheSportsDB";}
+    static List<Fixtures> football(String json,ZoneId zone)throws JSONException{
+        JSONArray events=new JSONObject(json).getJSONArray("events");
+        List<Fixtures> result=new ArrayList<>();
+        for(int i=0;i<events.length();i++)try{
+            JSONObject e=events.getJSONObject(i);
+            JSONObject status=e.getJSONObject("status").getJSONObject("type");
+            if(!"pre".equals(status.optString("state")) || status.optString("name").matches(".*(POSTPONED|CANCELED|TBD).*"))continue;
+            JSONObject c=e.getJSONArray("competitions").getJSONObject(0);
+            if(!c.optBoolean("timeValid",true))continue;
+            JSONArray teams=c.getJSONArray("competitors");
+            JSONObject a=teams.getJSONObject(0),b=teams.getJSONObject(1);
+            boolean host="home".equals(a.optString("homeAway"));
+            Fixtures f=new Fixtures(e,(host?a:b).getJSONObject("team"),(host?b:a).getJSONObject("team"),zone);
+            if(!f.home.isEmpty()&&!f.away.isEmpty())result.add(f);
+        }catch(JSONException|DateTimeException malformed){/* Skip incomplete draws. */}
+        return result;
+    }
+    private static String download(String url)throws java.io.IOException{
+        Request req=new Request.Builder().url(url).build();
+        try(Response response=client.newCall(req).execute()){
+            if(!response.isSuccessful() || response.body()==null)throw new java.io.IOException("Sportkalender");
+            return new String(Network.read(response.body().byteStream(),4000000),java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+    String clock(){return kickoff==null?"Offen":kickoff.format(DateTimeFormatter.ofPattern("HH:mm"));}
+    static List<Fixtures> parse(String json,ZoneId zone)throws JSONException{
+        JSONArray events=new JSONObject(json).optJSONArray("events");
+        List<Fixtures> list=new ArrayList<>();
+        if(events!=null)for(int i=0;i<events.length();i++){
+            JSONObject obj=events.optJSONObject(i);
+            if(obj==null || field(obj,"strStatus").matches("(?i)FT|AET|PEN|PST|CANC|ABD|finished|postponed|cancelled"))continue;
+            try{
+                Fixtures f=new Fixtures(obj,zone);
+                if(!f.id.isEmpty() && !f.home.isEmpty())list.add(f);
+            }catch(DateTimeException invalid){/* A malformed fixture must not hide the rest. */}
+        }
+        return list;
+    }
+    static synchronized List<Fixtures> upcoming(ZonedDateTime now){
+        long tick=android.os.SystemClock.elapsedRealtime();
+        if(tick>=expires){days.clear();expires=tick+900000;}
+        LocalDate today=now.toLocalDate();
+        Map<String,Fixtures> unique=new LinkedHashMap<>();
+        LocalDate start=today.atStartOfDay(now.getZone()).withZoneSameInstant(ZoneOffset.UTC).toLocalDate();
+        LocalDate end=today.plusDays(2).atStartOfDay(now.getZone()).minusSeconds(1).withZoneSameInstant(ZoneOffset.UTC).toLocalDate();
+        for(LocalDate date=start;!date.isAfter(end);date=date.plusDays(1)){
+            for(String sport:new String[]{"Darts","Soccer"}){
+                if(Thread.currentThread().isInterrupted())return Collections.emptyList();
+                String query="d="+date+"&s="+sport,key=query+now.getZone();
+                if(!days.containsKey(key)){
+                    List<Fixtures> entries=Collections.emptyList();
+                    if(sport.equals("Soccer"))try{
+                        String url="https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates="+date.format(DateTimeFormatter.BASIC_ISO_DATE);
+                        entries=football(download(url),now.getZone());
+                    }catch(Exception unavailable){/* Try the alternative calendar. */}
+                    if(entries.isEmpty() && !Thread.currentThread().isInterrupted())try{
+                        entries=parse(download("https://www.thesportsdb.com/api/v1/json/123/eventsday.php?"+query),now.getZone());
+                    }catch(Exception unavailable){/* Keep results from the other days and sports. */}
+                    if(!Thread.currentThread().isInterrupted())days.put(key,entries);
+                }
+                for(Fixtures f:days.getOrDefault(key,Collections.emptyList())){
+                    if(f.day.isBefore(today)||f.day.isAfter(today.plusDays(1)))continue;
+                    if(f.kickoff!=null && f.kickoff.isBefore(now))continue;
+                    unique.put(f.id,f);
+                }
+            }
+        }
+        List<Fixtures> list=new ArrayList<>(unique.values());
+        list.sort(Comparator.comparing((Fixtures f)->f.day)
+            .thenComparing(f->f.kickoff,Comparator.nullsLast(Comparator.naturalOrder())));
+        return list;
+    }
+}

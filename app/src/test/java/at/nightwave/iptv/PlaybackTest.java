@@ -148,6 +148,49 @@ public class PlaybackTest {
         assertEquals("Sport",g.list(live("News")).get(0).category);
         assertEquals("",g.lookup(film("Other","",0)));
     }
+    @Test public void onlineScheduleHandlesLocalDatesAndMissingTimes() throws Exception {
+        String data="{events:[{idEvent:1,strSport:'Soccer',strHomeTeam:'Team A',strAwayTeam:'Team B',dateEvent:'2026-12-21',strTime:'23:30:00'},"
+            +"{idEvent:2,strSport:'Darts',strEvent:'PDC',dateEvent:'2026-12-21',strTime:'00:00:00'},"
+            +"{idEvent:3,strEvent:'Cancelled',dateEvent:'2026-12-21',strStatus:'CANC'},"
+            +"{idEvent:4,strEvent:'Invalid',dateEvent:'bad'}]}";
+        java.util.List<Fixtures> games=Fixtures.parse(data,java.time.ZoneId.of("Europe/Berlin"));
+        assertEquals(2,games.size());
+        assertEquals("00:30",games.get(0).clock());
+        assertEquals(22,games.get(0).day.getDayOfMonth());
+        assertEquals("Team B",games.get(0).away);
+        assertNull(games.get(1).kickoff);
+        assertEquals("PDC",games.get(1).home);
+    }
+    @Test public void footballReadsAwayFirstAndSkipsMissingData() throws Exception {
+        String data="{events:[{}, {id:2,date:'2026-12-21T20:00Z',status:{type:{state:'pre'}},"
+            +"competitions:[{competitors:[{homeAway:'away',team:{displayName:'Villa'}},"
+            +"{homeAway:'home',team:{displayName:'Chelsea'}}]}]}]}";
+        java.util.List<Fixtures> games=Fixtures.football(data,java.time.ZoneId.of("Europe/Berlin"));
+        assertEquals(1,games.size());
+        assertEquals("Chelsea",games.get(0).home);
+        assertEquals("Villa",games.get(0).away);
+        assertEquals("21:00",games.get(0).clock());
+    }
+    @Test public void listGrowsWithoutClickNearBottom() throws Exception {
+        MainActivity a=controller.get();
+        ScrollView viewport=new ScrollView(a);
+        LinearLayout rows=a.vertical();
+        viewport.addView(rows);a.setContentView(viewport);
+        java.lang.reflect.Field field=MainActivity.class.getDeclaredField("scroll");
+        field.setAccessible(true);field.set(a,viewport);
+        a.incremental(rows,12,5,"test",(holder,from,to)->{
+            for(int i=from;i<to;i++)holder.addView(new Button(a),-1,600);
+        });
+        LinearLayout holder=(LinearLayout)rows.getChildAt(0);
+        advance(100);
+        assertTrue("holder height "+holder.getHeight(),holder.getHeight()>=3000);
+        assertEquals(5,holder.getChildCount());
+        viewport.scrollTo(0,3000);advance(100);
+        assertTrue("viewport height "+viewport.getHeight(),viewport.getScrollY()>0);
+        assertEquals(10,holder.getChildCount());
+        viewport.scrollTo(0,6000);advance(100);
+        assertEquals(12,holder.getChildCount());
+    }
     @Test public void todayExcludesReplaysDuplicatesAndTomorrow(){
         long now=java.time.Instant.parse("2026-03-28T23:00:00Z").toEpochMilli();
         long until=Sports.midnight(now,java.time.ZoneId.of("Europe/Berlin"));
