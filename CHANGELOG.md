@@ -1,3 +1,9 @@
+# NightWave IPTV 0.11.0
+
+- Fernbedienung startet im Live-TV auf einem Sender. Der EPG-Button blockiert die Vorschau nicht mehr.
+- Programmübersicht mit fester Zeitachse, farbigen Sendungen, Zeitmarkierung und animierter Detailansicht für Aufnahmen.
+- Sicherheitsabfrage vor dem Verlassen der App mit „Hier bleiben“ als Vorauswahl.
+
 # NightWave IPTV 0.10.0
 
 - Live-TV mit einem Kategorien-Button rechts, Sortierung im Dialog und farbigem Dark Mode mit animierten Übergängen.

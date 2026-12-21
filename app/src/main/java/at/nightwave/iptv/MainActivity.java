@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
     private boolean initialMenu=true;
     private SideMenu menu;
     private LiveStage stage;
+    private Timeline timeline;
     @Override public void onConfigurationChanged(Configuration config){
         super.onConfigurationChanged(config);
         if(stage!=null && stage.active())stage.resize(config.screenWidthDp>=600);
@@ -271,7 +272,7 @@ public final class MainActivity extends Activity {
         if(stage!=null)stage.close();
         root=vertical(); root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff142b40,BG,0xff1d1535})); open(root);
         root.setPadding(dp(tv?44:14),dp(tv?18:10),dp(tv?44:14),0);
-        stage=null;
+        stage=null;timeline=null;
         if(!nav)screen=null;
         menu=null;
         if(nav && !tv){
@@ -481,7 +482,7 @@ public final class MainActivity extends Activity {
     }
     void rememberFocus() {
         if(root==null||screen==null)return;
-        View f=getCurrentFocus();
+        View f=menu==null?getCurrentFocus():menu.findFocus();
         if(f!=null&&f.getTag() instanceof String&&((String)f.getTag()).startsWith("f:"))focusMemory.put(screen,(String)f.getTag());
         if(scroll!=null)scrollMemory.put(screen,scroll.getScrollY());
     }
@@ -598,6 +599,13 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Schließen",null).show(),true);
         picker.setTag("f:live:categories");
         pageTitle("Live TV",shownList.size()+" Sender  ·  "+category,picker);
+        timeline=new Timeline(this);
+        stage.column.addView(timeline.ruler,0,new LinearLayout.LayoutParams(-1,dp(32)));
+        stage.column.addView(timeline.summary,0,new LinearLayout.LayoutParams(-1,dp(25)));
+        View header=body.getChildAt(body.getChildCount()-1);
+        body.removeView(header);
+        root.addView(header,root.getChildCount()-1);
+        if(!shownList.isEmpty())focusMemory.putIfAbsent(screen,tag("live",shownList.get(0)));
         guideList(body,shownList,"live");
     }
     void renderLibrary(Content.Kind k) {
@@ -886,7 +894,58 @@ public final class MainActivity extends Activity {
         card.setContentDescription("Alle anzeigen");
         return card;
     }
+    private void watchPrograms(View row,Content item,java.util.function.BiConsumer<List<Content.Program>,String> display){
+        Provider source=provider;String url=guideUrl();
+        row.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            boolean pending;
+            final Runnable refresh=()->{pending=false;check();};
+            final ViewTreeObserver.OnScrollChangedListener scrollListener=this::check;
+            final ViewTreeObserver.OnGlobalLayoutListener layoutListener=this::check;
+            public void onViewAttachedToWindow(View v){
+                v.getViewTreeObserver().addOnScrollChangedListener(scrollListener);
+                v.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
+                v.post(this::check);
+            }
+            boolean visible(){return row.isAttachedToWindow() && row.isShown() && row.getGlobalVisibleRect(new android.graphics.Rect());}
+            void check(){
+                if(pending || !visible())return;
+                pending=true;
+                row.postDelayed(()->{
+                    if(!visible() || isDestroyed()){pending=false;return;}
+                    if(source==null || source.type!=Provider.Type.XTREAM && url.isEmpty()){
+                        display.accept(Collections.emptyList(),"Keine EPG-Quelle · Programm öffnen");return;
+                    }
+                    guideWorker.execute(()->{
+                        List<Content.Program> programs=new ArrayList<>();
+                        String empty="Kein Programm · Aufnahme";
+                        try{programs.addAll(source.programs(item,url));}
+                        catch(Exception e){empty="EPG nicht erreichbar";}
+                        String hint=empty;
+                        ui.post(()->{
+                            if(!row.isAttachedToWindow())return;
+                            display.accept(programs,hint);
+                            row.postDelayed(refresh,30000);
+                        });
+                    });
+                },160);
+            }
+            public void onViewDetachedFromWindow(View v){
+                if(v.getViewTreeObserver().isAlive()){
+                    v.getViewTreeObserver().removeOnScrollChangedListener(scrollListener);
+                    v.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
+                }
+                v.removeCallbacks(refresh);pending=false;
+            }
+        });
+    }
     void guideRow(LinearLayout into,Content i,String section) {
+        if(section.equals("live")){
+            Timeline.Row row=timeline.new Row(i,locks.locked(i),store.favorite(i.key()));
+            row.setTag(tag(section,i));stage.bind(row,i);
+            watchPrograms(row,i,row.strip::setPrograms);
+            add(into,row,-1,62,7);
+            return;
+        }
         LinearLayout r=horizontal();r.setTag(tag(section,i));r.setFocusable(true);r.setClickable(true);
         r.setBackground(Ui.row(this,16));r.setPadding(dp(8),dp(8),dp(18),dp(8));
         FrameLayout logo=new FrameLayout(this);logo.setBackground(Ui.round(this,Ui.LOGO_TILE,11));logo.setClipToOutline(true);
@@ -898,50 +957,11 @@ public final class MainActivity extends Activity {
         TextView name=text((locks.locked(i)?"🔒  ":"")+i.title,tv?17:16,TEXT,true);name.setMaxLines(1);name.setEllipsize(TextUtils.TruncateAt.END);words.addView(name);
         TextView group=text(i.group,13,MUTED,false);group.setMaxLines(1);group.setEllipsize(TextUtils.TruncateAt.END);words.addView(group);
         if(i.kind==Content.Kind.LIVE){
-            TextView epg=new TextView(this){
-                boolean pending;
-                final Runnable refresh=()->{pending=false;checkVisible();};
-                final ViewTreeObserver.OnScrollChangedListener listener=this::checkVisible;
-                @Override protected void onAttachedToWindow(){
-                    super.onAttachedToWindow();
-                    getViewTreeObserver().addOnScrollChangedListener(listener);
-                    post(this::checkVisible);
-                }
-                @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
-                    super.onLayout(changed,left,top,right,bottom);
-                    if(changed)post(this::checkVisible);
-                }
-                @Override public void onVisibilityAggregated(boolean visible){
-                    super.onVisibilityAggregated(visible);
-                    if(visible)post(this::checkVisible);
-                }
-                private void checkVisible(){
-                    if(pending || !isShown() || !getGlobalVisibleRect(new android.graphics.Rect()))return;
-                    pending=true;
-                    postDelayed(()->{
-                        if(!isAttachedToWindow() || isDestroyed() || !isShown() || !getGlobalVisibleRect(new android.graphics.Rect())){
-                            pending=false;return;
-                        }
-                        Provider source=provider;String url=guideUrl();
-                        if(source==null || source.type!=Provider.Type.XTREAM && url.isEmpty()){
-                            setText("Keine EPG-Quelle");return;
-                        }
-                        guideWorker.execute(()->{
-                            String title;
-                            try{title=source.currentTitle(i,url);}catch(Exception unavailable){title="EPG nicht erreichbar";}
-                            String label=title.isEmpty()?"Kein Programm verfügbar":title;
-                            ui.post(()->{if(isAttachedToWindow()){
-                                setText(label);postDelayed(refresh,60000);
-                            }});
-                        });
-                    },260);
-                }
-                @Override protected void onDetachedFromWindow(){
-                    if(getViewTreeObserver().isAlive())getViewTreeObserver().removeOnScrollChangedListener(listener);
-                    removeCallbacks(refresh);pending=false;
-                    super.onDetachedFromWindow();
-                }
-            };
+            TextView epg=new TextView(this);
+            watchPrograms(r,i,(programs,hint)->{
+                String label=Guide.summary(programs,System.currentTimeMillis());
+                epg.setText(label.isEmpty()?hint:label);
+            });
             epg.setText("Programm wird geladen …");epg.setTextSize(tv?14:13);
             epg.setTextColor(ACCENT);epg.setMaxLines(2);epg.setEllipsize(TextUtils.TruncateAt.END);
             words.addView(epg);
@@ -952,9 +972,12 @@ public final class MainActivity extends Activity {
         TextView guide=button("EPG",()->showPrograms(i),false);
         guide.setContentDescription("Programm und Aufnahme · "+i.title);
         guide.setPadding(dp(13),0,dp(13),0);guide.setTextSize(13);
-        r.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
-        r.setId(View.generateViewId());guide.setId(View.generateViewId());
-        r.setNextFocusRightId(guide.getId());guide.setNextFocusLeftId(r.getId());
+        guide.setFocusable(false);r.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        r.setOnKeyListener((v,code,event)->{
+            if(code!=KeyEvent.KEYCODE_DPAD_RIGHT && code!=KeyEvent.KEYCODE_GUIDE)return false;
+            if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0)showPrograms(i);
+            return true;
+        });
         r.addView(guide);
         Ui.bindFocus(r,r,1.015f,dp(4));
         stage.bind(r,i);
@@ -1165,6 +1188,26 @@ public final class MainActivity extends Activity {
             }catch(Exception e){toast("Quelle konnte nicht sicher gespeichert werden.");}
         });
     }
+    void programInfo(Content item,Content.Program p){
+        boolean live=p.current(System.currentTimeMillis());
+        LinearLayout card=vertical();card.setPadding(dp(24),dp(22),dp(24),dp(8));
+        card.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff1a3850,0xff231e40,Ui.SURFACE}));
+        String date=p.start>0?Recordings.time(p.start).split("  ")[0]:"";
+        add(card,text((live?"LIVE   ·   ":"")+item.title,14,Ui.ACCENT,true),-1,-2,8);
+        add(card,text(p.title,23,Ui.TEXT,true),-1,-2,6);
+        add(card,text(date+"   "+Guide.label(p.start,p.end,""),14,0xffc7bcff,true),-1,-2,12);
+        if(!p.description.isEmpty())add(card,text(p.description,15,Ui.TEXT2,false),-1,-2,12);
+        ScrollView details=new ScrollView(this);details.addView(card);
+        AlertDialog.Builder info=new AlertDialog.Builder(this).setView(details)
+            .setNegativeButton("Zurück",null)
+            .setNeutralButton("Programm",(d,w)->showPrograms(item));
+        if(p.end>p.start && p.start>0)info.setPositiveButton(live?"Aufnehmen":"Aufnahme planen",
+            (ok,w)->Recordings.confirm(this,item,p.title,p.start,p.end));
+        AlertDialog dialog=info.show();
+        dialog.getWindow().setBackgroundDrawable(Ui.round(this,Ui.SURFACE,18));
+        card.setTranslationY(dp(10));card.setAlpha(0f);
+        card.animate().translationY(0).alpha(1).setDuration(200).start();
+    }
     void showPrograms(Content item) {
         final int request=generation;
         Provider source=provider;String url=guideUrl();
@@ -1191,15 +1234,7 @@ public final class MainActivity extends Activity {
                         Content.Program p=entries.get(n);
                         labels[n]=(p.current(now)?"Jetzt  ·  ":p.start>0?Recordings.time(p.start).split("  ")[0]+"  ·  ":"")+Guide.label(p.start,p.end,p.title);
                     }
-                    list.setItems(labels,(d,n)->{
-                        Content.Program p=entries.get(n);
-                        AlertDialog.Builder info=new AlertDialog.Builder(this).setTitle(p.title)
-                            .setMessage(Guide.label(p.start,p.end,"")+"\n\n"+p.description)
-                            .setNegativeButton("Zurück",(back,w)->showPrograms(item));
-                        if(p.end>p.start && p.start>0)info.setPositiveButton(p.current(System.currentTimeMillis())?"Aufnehmen":"Aufnahme planen",
-                            (ok,w)->Recordings.confirm(this,item,p.title,p.start,p.end));
-                        info.show();
-                    });
+                    list.setItems(labels,(d,n)->programInfo(item,entries.get(n)));
                 }
                 list.show();
             });
@@ -1225,6 +1260,12 @@ public final class MainActivity extends Activity {
         else if(detail){detail=false;render();}
         else if(!setup&&!"Alle".equals(category)&&(tab.equals("Filme")||tab.equals("Serien")||tab.equals("Live-TV")))switchCategory("Alle",null);
         else if(!"Start".equals(tab)&&!setup)select("Start");
-        else super.onBackPressed();
+        else{
+            AlertDialog exit=new AlertDialog.Builder(this).setTitle("NightWave schließen?")
+                .setMessage("Möchtest du die App wirklich verlassen?")
+                .setNegativeButton("Hier bleiben",null)
+                .setPositiveButton("Schließen",(d,w)->finish()).show();
+            exit.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
+        }
     }
 }

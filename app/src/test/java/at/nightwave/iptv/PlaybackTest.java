@@ -289,4 +289,58 @@ public class PlaybackTest {
             assertEquals(752,file.length());
         }finally{server.close();serving.join(1000);file.delete();}
     }
+    private void remote(View view,int code){
+        view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,code));
+        view.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP,code));
+    }
+    @Test public void liveTabFocusAndProgrammeRoundTrip()throws Exception{
+        MainActivity a=controller.get();
+        java.lang.reflect.Field field=MainActivity.class.getDeclaredField("items");
+        field.setAccessible(true);field.set(a,java.util.Arrays.asList(live("one"),live("two")));
+        advance(2200);
+        a.select("Live-TV");advance(300);
+        View decor=a.getWindow().getDecorView();
+        SideMenu menu=child(decor,SideMenu.class);
+        Timeline.Row row=decor.findViewWithTag(MainActivity.tag("live",live("one")));
+        assertNotNull(row);
+        assertSame(row,menu.findFocus());
+        long now=System.currentTimeMillis();
+        row.strip.setPrograms(java.util.Arrays.asList(
+            new Content.Program("A",now-Timeline.HALF,now+3600000,""),
+            new Content.Program("B",now+3600000,now+7200000,"")),"");
+        remote(menu,KeyEvent.KEYCODE_DPAD_RIGHT);assertEquals(0,row.cursor);
+        remote(menu,KeyEvent.KEYCODE_DPAD_RIGHT);assertEquals(1,row.cursor);
+        remote(menu,KeyEvent.KEYCODE_DPAD_CENTER);
+        assertEquals("Aufnahme planen",dialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).getText().toString());
+        dialog().dismiss();advance(50);
+        remote(menu,KeyEvent.KEYCODE_DPAD_LEFT);assertEquals(0,row.cursor);
+        remote(menu,KeyEvent.KEYCODE_DPAD_LEFT);assertEquals(-1,row.cursor);
+        assertSame(row,menu.findFocus());
+        long touchTime=System.currentTimeMillis();
+        android.view.MotionEvent down=android.view.MotionEvent.obtain(touchTime,touchTime,0,10,20,0);
+        android.view.MotionEvent up=android.view.MotionEvent.obtain(touchTime,touchTime+20,1,10,20,0);
+        row.strip.dispatchTouchEvent(down);row.strip.dispatchTouchEvent(up);
+        down.recycle();up.recycle();advance(40);
+        assertEquals("Aufnehmen",dialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).getText().toString());
+        dialog().dismiss();advance(40);
+        remote(menu,KeyEvent.KEYCODE_DPAD_CENTER);
+        LiveStage active=child(decor,LiveStage.class);
+        assertTrue(active.active());
+        remote(menu,KeyEvent.KEYCODE_DPAD_CENTER);
+        assertTrue(active.inFullscreen());
+        a.onBackPressed();assertFalse(active.inFullscreen());
+        a.onBackPressed();assertFalse(active.active());
+        remote(menu,KeyEvent.KEYCODE_DPAD_LEFT);assertTrue(menu.close());
+        assertSame(row,menu.findFocus());
+    }
+    @Test public void exitNeedsConfirmation(){
+        MainActivity a=controller.get();
+        advance(2200);a.onBackPressed();
+        assertFalse(a.isFinishing());
+        dialog().getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+        advance(100);assertFalse(a.isFinishing());
+        a.onBackPressed();
+        dialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        advance(100);assertTrue(a.isFinishing());
+    }
 }

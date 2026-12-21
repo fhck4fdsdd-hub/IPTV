@@ -14,6 +14,7 @@ final class LiveStage extends FrameLayout {
     private boolean wide;
     private boolean restoring;
     private final ScrollView list;
+    final LinearLayout column;
     private final View slot;
     private final ImageView logo;
     private final TextView name, program;
@@ -26,6 +27,7 @@ final class LiveStage extends FrameLayout {
     LiveStage(MainActivity a,LinearLayout root,ScrollView scroll){
         super(a);
         host=a;page=root;list=scroll;
+        column=a.vertical();column.addView(list,new LinearLayout.LayoutParams(-1,0,1));
         addView(page);
         wide=getResources().getConfiguration().screenWidthDp>=600;
         split=wide?a.horizontal():a.vertical();
@@ -67,11 +69,11 @@ final class LiveStage extends FrameLayout {
         split.setOrientation(wide?LinearLayout.HORIZONTAL:LinearLayout.VERTICAL);
         split.removeAllViews();
         if(wide){
-            split.addView(list,new LinearLayout.LayoutParams(0,-1,1));
+            split.addView(column,new LinearLayout.LayoutParams(0,-1,1));
             split.addView(panel,new LinearLayout.LayoutParams(0,-2,1.15f));
         }else{
             split.addView(panel,new LinearLayout.LayoutParams(-1,-2));
-            split.addView(list,new LinearLayout.LayoutParams(-1,0,1));
+            split.addView(column,new LinearLayout.LayoutParams(-1,0,1));
         }
         if(active() && !session.fullscreen()){selected.requestFocus();keepVisible();}
         restoring=false;

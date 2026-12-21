@@ -1,6 +1,6 @@
-# NightWave IPTV · Version 0.10.0
+# NightWave IPTV · Version 0.11.0
 
-Im Live-TV öffnet „Kategorien“ die Sendergruppen und Sortierung. Über „EPG“ erreichst du das Programm und kannst eine laufende oder kommende Sendung aufnehmen. Unter „Mehr → EPG-Quelle“ kannst du die automatische Programmquelle durch eine XMLTV-URL ersetzen.
+Im Live-TV öffnet „Kategorien“ die Sendergruppen und Sortierung. Der Fokus startet auf einem Sender. Mit OK öffnest du die Vorschau und mit erneutem OK das Vollbild. Rechts wählst du Sendungen auf der Zeitleiste aus. OK zeigt Details und Aufnahmeoptionen. Links gehst du zurück bis zum Sender und von dort ins Seitenmenü. Auf dem Touchscreen kannst du Sender oder Sendungen direkt antippen. Unter „Mehr → EPG-Quelle“ kannst du die automatische Programmquelle durch eine XMLTV-URL ersetzen.
 
 „Aufnahmen“ enthält Timer und lokale Dateien. Unterstützt werden unverschlüsselte MPEG-TS-Streams und HLS mit TS-Segmenten. Eine Aufnahme gleichzeitig, bis zu sechs Stunden. Für Timer muss Android gegebenenfalls „Alarme und Erinnerungen“ erlauben. Nach einem Geräteneustart bitte geplante Aufnahmen entfernen und neu anlegen. Die Aufnahme benötigt eine freie Verbindung zum Anbieter. Die Dateien werden bei der Deinstallation gelöscht.
 

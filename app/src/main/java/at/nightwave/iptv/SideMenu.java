@@ -84,6 +84,7 @@ final class SideMenu extends FrameLayout {
             if(key==KeyEvent.KEYCODE_DPAD_LEFT){
                 if(opened)return true;
                 View focus=findFocus();
+                if(focus instanceof Timeline.Row && ((Timeline.Row)focus).leftKey())return true;
                 if(focus instanceof EditText && ((EditText)focus).getSelectionStart()>0)return super.dispatchKeyEvent(event);
                 // Keep horizontal poster and chip navigation until the left edge.
                 if(focus!=null && focus.getParent() instanceof LinearLayout){
