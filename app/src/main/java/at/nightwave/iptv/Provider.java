@@ -149,11 +149,18 @@ final class Provider {
         try { String t=new String(android.util.Base64.decode(s,android.util.Base64.DEFAULT),StandardCharsets.UTF_8);
             return t.indexOf('\uFFFD')>=0?s:t; } catch(Exception e) { return s; }
     }
-    private Guide index;
+    private static final class Snapshot {
+        final String url;
+        final Guide guide;
+        final long loaded;
+        Snapshot(String url,Guide guide){this.url=url;this.guide=guide;loaded=System.currentTimeMillis();}
+    }
+    private volatile Snapshot snapshot;
     private String indexedUrl="";
-    private long indexTime,failedUntil;
+    private long failedUntil;
     private final Map<String,List<Content.Program>> schedules=new LinkedHashMap<>();
     private long cacheTime;
+    private final Map<String,java.util.concurrent.FutureTask<List<Content.Program>>> requests=new HashMap<>();
     private static long epgTime(JSONObject e,String field,String fallback){
         long t=Content.timestamp(e.optString(field));
         if(t>0)return t*1000;
@@ -179,10 +186,30 @@ final class Provider {
         return list;
     }
     List<Content.Program> shortGuide(Content item,long now)throws Exception{
+        java.util.concurrent.FutureTask<List<Content.Program>> task;
+        boolean owner;
         synchronized(schedules){
             if(now-cacheTime>300000){schedules.clear();cacheTime=now;}
             if(schedules.containsKey(item.id))return schedules.get(item.id);
+            task=requests.get(item.id);
+            owner=task==null;
+            if(owner){
+                task=new java.util.concurrent.FutureTask<>(()->fetchShort(item,now));
+                requests.put(item.id,task);
+            }
         }
+        try{
+            if(owner)task.run();
+            return task.get();
+        }catch(java.util.concurrent.ExecutionException error){
+            Throwable cause=error.getCause();
+            if(cause instanceof Exception)throw (Exception)cause;
+            throw new IllegalStateException(cause);
+        }finally{
+            if(owner)synchronized(schedules){requests.remove(item.id);}
+        }
+    }
+    private List<Content.Program> fetchShort(Content item,long now)throws Exception{
         String endpoint=api("get_short_epg&stream_id="+Network.encode(item.id)+"&limit=24");
         JSONObject response=new JSONObject(Network.text(endpoint,4*1024*1024));
         JSONArray data=response.optJSONArray("epg_listings");
@@ -195,12 +222,13 @@ final class Provider {
     }
     private synchronized Guide xml(String url,long now)throws Exception{
         if(url.equals(indexedUrl)){
-            if(index!=null && now-indexTime<1800000)return index;
+            if(snapshot!=null && now-snapshot.loaded<1800000)return snapshot.guide;
             if(now<failedUntil)throw new IOException("EPG nicht erreichbar");
         }
-        indexedUrl=url;index=null;
+        indexedUrl=url;snapshot=null;failedUntil=0;
         try(InputStream input=Network.catalog(Network.open(url))){
-            index=Guide.parse(input,now);indexTime=now;failedUntil=0;return index;
+            Guide index=Guide.parse(input,now);
+            snapshot=new Snapshot(url,index);failedUntil=0;return index;
         }catch(Exception e){
             if(!Thread.currentThread().isInterrupted())failedUntil=now+60000;
             throw e;
@@ -217,6 +245,11 @@ final class Provider {
     List<Content.Program> programs(Content item,String url)throws Exception{
         long now=System.currentTimeMillis();
         if(type==Type.XTREAM && url.isEmpty()){
+            Snapshot ready=snapshot;
+            if(ready!=null && now-ready.loaded<1800000 && ready.url.equals(xmlUrl(url))){
+                List<Content.Program> entries=ready.guide.list(item);
+                for(Content.Program p:entries)if(p.current(now))return entries;
+            }
             try{
                 List<Content.Program> result=shortGuide(item,now);
                 if(!result.isEmpty())return result;

@@ -8,6 +8,7 @@ import java.util.Random;
 /** A scalable moonlit landscape, also used for the individual profile thumbnails. */
 final class NightScene extends View {
     private final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Mist mist=new Mist();
     private final Path ridge=new Path();
     private final int seed;
     private final boolean portrait;
@@ -23,7 +24,7 @@ final class NightScene extends View {
         float y=h*(portrait?.36f:.37f),radius=side*(portrait?.19f:.132f);
         Random random=new Random(seed);
         fill(Color.WHITE);
-        brush.setShader(new RadialGradient(x,y,side*.73f,new int[]{0xffa4a4a4,0xff444444,0xff101010,0xff000000},
+        brush.setShader(new RadialGradient(x,y,side*.73f,new int[]{0xffa4afae,0xff394647,0xff101215,0xff030406},
             new float[]{0,.32f,.74f,1},Shader.TileMode.CLAMP));
         c.drawRect(0,0,w,h,brush);
         for(int i=0;i<145;i++){
@@ -50,9 +51,10 @@ final class NightScene extends View {
         }
         if(!portrait){
             fill(Color.WHITE);
-            brush.setShader(new LinearGradient(0,0,w,0,new int[]{Color.BLACK,0xf5000000,0x00000000},
-                new float[]{0,.29f,.77f},Shader.TileMode.CLAMP));
+            brush.setShader(new LinearGradient(0,0,w,0,new int[]{0x9905090b,0x7006090b,0x00000000},
+                new float[]{0,.32f,.78f},Shader.TileMode.CLAMP));
             c.drawRect(0,0,w,h,brush);
+            mist.setBounds(0,0,getWidth(),getHeight());mist.ribbons(c,h);
         }
     }
 }

@@ -1,4 +1,8 @@
-# NightWave IPTV · Version 0.16.0
+# NightWave IPTV · Version 0.17.0
+
+Auf der Profilseite stehen „Profil bearbeiten“ und „Profil hinzufügen“ unten rechts. Von der letzten Profilzeile kommst du mit ↓ zu den Aktionen. Langes Drücken auf ein Profil öffnet weiterhin die Umbenennung.
+
+Während der Profilwahl beginnt der XMLTV-Abruf. Die App verwendet vorhandene Programmdaten für laufende Sendungen und fasst gleichzeitige Anfragen für denselben Sender zusammen. Cover werden beim Anzeigen geladen und für bis zu 24 Stunden im privaten App-Cache wiederverwendet. Android kann die Dateien bei Platzmangel früher entfernen.
 
 Nach der Einrichtung wählst du beim App-Start dein lokales Profil. Das Hauptprofil übernimmt die bisherigen Favoriten und Wiedergabestände. Unter „Einstellungen → Profil“ lassen sich weitere Profile anlegen, auswählen und umbenennen. Anbieter, PIN-Schutz, Aufnahmen und Geräteeinstellungen bleiben gemeinsam.
 

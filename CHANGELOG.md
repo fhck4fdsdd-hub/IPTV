@@ -1,3 +1,10 @@
+# NightWave IPTV 0.17.0
+
+- Überarbeitete Profilwahl mit freiem Fokusrahmen, NIGHTWAVE oben links und kompakten Aktionen unten rechts.
+- Dezente mintfarbene und violette Lichtstreifen im Hintergrund.
+- Früherer EPG-Start, Wiederverwendung des XMLTV-Index und gebündelte Senderanfragen.
+- Cover werden bei der Anzeige geladen und auch nach einem Neustart aus dem lokalen Bildcache gelesen.
+
 # NightWave IPTV 0.16.0
 
 - Online-Sportkalender mit Fußball und Darts für heute und morgen. Sender und Aufnahmeplanung bleiben unter „Heute im TV“ erreichbar.

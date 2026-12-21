@@ -356,6 +356,40 @@ public class PlaybackTest {
         assertFalse(Recorder.overlaps(a,200,300));
         Recorder.db(a).edit().remove("test").commit();
     }
+    @Test public void coversAndGuideReuseLocalResponses()throws Exception{
+        byte[] png=java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+        java.time.format.DateTimeFormatter fmt=java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmss XX",java.util.Locale.ROOT);
+        java.time.OffsetDateTime now=java.time.OffsetDateTime.now(java.time.ZoneOffset.UTC);
+        byte[] xml=("<tv><programme channel='one' start='"+now.minusMinutes(1).format(fmt)
+            +"' stop='"+now.plusHours(1).format(fmt)+"'><title>Test</title></programme></tv>").getBytes("UTF-8");
+        java.util.concurrent.atomic.AtomicInteger hits=new java.util.concurrent.atomic.AtomicInteger();
+        try(java.net.ServerSocket server=new java.net.ServerSocket(0,4,java.net.InetAddress.getByName("127.0.0.1"))){
+            Thread serving=new Thread(()->{
+                while(!server.isClosed())try(java.net.Socket socket=server.accept()){
+                    java.io.BufferedReader request=new java.io.BufferedReader(new java.io.InputStreamReader(socket.getInputStream()));
+                    String line=request.readLine();
+                    byte[] data=line.contains("cover.png")?png:xml;
+                    hits.incrementAndGet();
+                    while(!request.readLine().isEmpty()){}
+                    java.io.OutputStream out=socket.getOutputStream();
+                    out.write(("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "+data.length+"\r\n\r\n").getBytes("US-ASCII"));
+                    out.write(data);
+                }catch(java.io.IOException end){return;}
+            });
+            serving.start();
+            String base="http://127.0.0.1:"+server.getLocalPort();
+            java.io.File dir=java.nio.file.Files.createTempDirectory("art-test").toFile();
+            assertArrayEquals(png,Art.bytes(dir,base+"/cover.png"));
+            assertArrayEquals(png,Art.bytes(dir,base+"/cover.png"));
+            assertEquals(1,hits.get());
+            Provider provider=new Provider(Provider.Type.XTREAM,base,"test","test");
+            provider.schedule("");
+            assertEquals("Test",provider.programs(live("one"),"").get(0).title);
+            assertEquals(2,hits.get());
+            for(java.io.File entry:dir.listFiles())entry.delete();
+            dir.delete();
+        }
+    }
     @Test public void recordsHlsSegmentsFromLocalServer()throws Exception{
         byte[] ts=new byte[376];ts[0]=ts[188]=0x47;
         byte[] playlist="#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:2\na.ts\nb.ts\n#EXT-X-ENDLIST\n".getBytes("UTF-8");
@@ -442,6 +476,11 @@ public class PlaybackTest {
         new Profiles(a,true,()->chosen[0]=true).show();
         android.app.Dialog chooser=org.robolectric.shadows.ShadowDialog.getLatestDialog();
         View tile=chooser.getWindow().getDecorView().findViewWithTag("profile:second");
+        View edit=chooser.getWindow().getDecorView().findViewWithTag("profile:edit");
+        View add=chooser.getWindow().getDecorView().findViewWithTag("profile:add");
+        assertEquals(edit.getId(),tile.getNextFocusDownId());
+        assertEquals(tile.getId(),add.getNextFocusUpId());
+        assertFalse(((ViewGroup)tile.getParent()).getClipChildren());
         assertTrue(tile.performClick());
         assertTrue(chosen[0]);assertFalse(chooser.isShowing());
         assertEquals("Alex",Profiles.current(a));

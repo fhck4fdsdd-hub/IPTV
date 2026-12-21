@@ -117,6 +117,10 @@ public final class MainActivity extends Activity {
     }
     private void openStartupProfiles(){
         if(!chooseAfterLoad || provider==null || loading || setup || isFinishing() || isDestroyed() || profiles!=null)return;
+        // Fetch independently of the home rail so changing tabs won't discard a partial download.
+        Provider source=provider;
+        String guide=guideUrl();
+        guideWorker.submit(()->{try{source.schedule(guide);}catch(Exception unavailable){/* Short EPG remains available. */}});
         profiles=new Profiles(this,true,()->{
             chooseAfterLoad=false;store=new Store(this);resetNavigation();render();
         });
@@ -299,7 +303,7 @@ public final class MainActivity extends Activity {
         pageChecks.clear();
         stopSports();
         if(stage!=null)stage.close();
-        root=vertical(); root.setBackgroundColor(BG); open(root);
+        root=vertical(); root.setBackground(new Mist()); open(root);
         root.setPadding(dp(tv?44:14),dp(tv?18:10),dp(tv?44:14),0);
         stage=null;timeline=null;
         if(!nav)screen=null;
@@ -1129,11 +1133,13 @@ public final class MainActivity extends Activity {
     private void watchPrograms(View row,Content item,java.util.function.BiConsumer<List<Content.Program>,String> display){
         Provider source=provider;String url=guideUrl();
         row.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+            volatile boolean detached;
             boolean pending;
             final Runnable refresh=()->{pending=false;check();};
             final ViewTreeObserver.OnScrollChangedListener scrollListener=this::check;
             final ViewTreeObserver.OnGlobalLayoutListener layoutListener=this::check;
             public void onViewAttachedToWindow(View v){
+                detached=false;
                 v.getViewTreeObserver().addOnScrollChangedListener(scrollListener);
                 v.getViewTreeObserver().addOnGlobalLayoutListener(layoutListener);
                 v.post(this::check);
@@ -1148,6 +1154,7 @@ public final class MainActivity extends Activity {
                         display.accept(Collections.emptyList(),"Keine EPG-Quelle · Programm öffnen");return;
                     }
                     guideWorker.execute(()->{
+                        if(detached)return;
                         List<Content.Program> programs=new ArrayList<>();
                         String empty="Kein Programm · Aufnahme";
                         try{programs.addAll(source.programs(item,url));}
@@ -1159,9 +1166,10 @@ public final class MainActivity extends Activity {
                             row.postDelayed(refresh,30000);
                         });
                     });
-                },160);
+                },45);
             }
             public void onViewDetachedFromWindow(View v){
+                detached=true;
                 if(v.getViewTreeObserver().isAlive()){
                     v.getViewTreeObserver().removeOnScrollChangedListener(scrollListener);
                     v.getViewTreeObserver().removeOnGlobalLayoutListener(layoutListener);
@@ -1389,7 +1397,7 @@ public final class MainActivity extends Activity {
         if(source==null || source.type!=Provider.Type.XTREAM && url.isEmpty())return null;
         return worker.submit(()->{
             try{
-                Thread.sleep(400);
+                Thread.sleep(90);
                 String title=source.currentTitle(item,url);
                 if(!Thread.currentThread().isInterrupted())ui.post(()->display.accept(title));
             }catch(InterruptedException e){Thread.currentThread().interrupt();}

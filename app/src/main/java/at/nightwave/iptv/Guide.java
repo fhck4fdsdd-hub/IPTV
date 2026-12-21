@@ -40,12 +40,22 @@ final class Guide {
         }
         return first;
     }
+    // XMLTV repeats the same start/stop times across hundreds of channels.
+    private static long timestamp(Map<String,Long> times,String value){
+        String key=Content.clean(value);
+        Long cached=times.get(key);
+        if(cached!=null)return cached;
+        long time=Provider.xmlTimestamp(key);
+        if(times.size()<4096)times.put(key,time);
+        return time;
+    }
     static Guide parse(InputStream input,long now)throws Exception{
         Guide result=new Guide();result.clock=now;
         XmlPullParser x=Xml.newPullParser();x.setInput(input,null);
         String channel="",id="",title="",desc="",category="";
         long start=0,end=0;
         int event,records=0;
+        Map<String,Long> times=new HashMap<>();
         while((event=x.next())!=XmlPullParser.END_DOCUMENT){
             if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
             if(event==XmlPullParser.END_TAG){
@@ -69,8 +79,8 @@ final class Guide {
                     break;
                 case "programme":
                     title="";desc="";category="";
-                    start=Provider.xmlTimestamp(Content.clean(x.getAttributeValue(null,"start")));
-                    end=Provider.xmlTimestamp(Content.clean(x.getAttributeValue(null,"stop")));
+                    start=timestamp(times,x.getAttributeValue(null,"start"));
+                    end=timestamp(times,x.getAttributeValue(null,"stop"));
                     id=start>0 && start<now+86400000L && end>now && end>start?key(x.getAttributeValue(null,"channel")):"";
                     break;
                 case "title":
