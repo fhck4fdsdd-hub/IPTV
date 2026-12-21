@@ -60,14 +60,16 @@ public class PlaybackTest {
         assertFalse(stage.back());
     }
     @Test @Config(qualifiers="w960dp-h540dp-land-television")
-    public void focusDoesNotTune(){
+    public void previewFollowsFocusAndKeepsPlayer(){
         first.requestFocus();first.performClick();layoutStage();
         PlayerView old=stage.findViewById(R.id.video);
         assertTrue(old.getWidth()<1080);
-        second.requestFocus();
-        assertNull(old.getPlayer());assertNull(stage.findViewById(R.id.video));
-        second.performClick();layoutStage();
-        assertNotNull(stage.findViewById(R.id.video));
+        Object player=old.getPlayer();
+        second.requestFocus();advance(260);layoutStage();
+        assertSame(player,old.getPlayer());assertSame(old,stage.findViewById(R.id.video));
+        assertEquals("two",((Playback)stage.getChildAt(1)).item().id);
+        assertFalse(stage.inFullscreen());
+        assertTrue(stage.back());assertNull(old.getPlayer());
     }
     @Test public void filmControlsRespectTimeoutAndPause(){
         MainActivity a=controller.get();
@@ -161,8 +163,16 @@ public class PlaybackTest {
     }
     @Test public void settingsOpenFromPlayer(){
         first.performClick();first.performClick();layoutStage();
-        View settings=stage.findViewById(R.id.controls).findViewById(androidx.media3.ui.R.id.exo_settings);
-        assertNotNull(settings);
+        View hidden=stage.findViewById(R.id.controls).findViewById(androidx.media3.ui.R.id.exo_settings);
+        assertFalse(hidden.isShown());
+        for(int i=0;i<3;i++){
+            View quick=stage.findViewWithTag("player:quick:"+i);
+            assertTrue(quick.isShown());assertTrue(quick.performClick());
+            android.app.Dialog sheet=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+            assertTrue(sheet.isShowing());sheet.dismiss();
+        }
+        View settings=stage.findViewWithTag("player:settings");
+        assertTrue(settings.isShown());
         assertTrue(settings.performClick());
         android.app.Dialog d=org.robolectric.shadows.ShadowDialog.getLatestDialog();
         assertTrue(d.isShowing());
@@ -234,11 +244,12 @@ public class PlaybackTest {
         advance(2000);
         assertNull(child(decor,Intro.class));
     }
-    @Test public void rapidSwitchReleasesOldSurface(){
+    @Test public void rapidSwitchKeepsSingleSurface(){
         for(int i=0;i<6;i++){
             PlayerView old=stage.findViewById(R.id.video);
             (i%2==0?first:second).performClick();
-            if(old!=null)assertNull(old.getPlayer());
+            if(old!=null){assertSame(old,stage.findViewById(R.id.video));assertNotNull(old.getPlayer());}
+            assertEquals(i%2==0?"one":"two",((Playback)stage.getChildAt(1)).item().id);
             assertEquals(2,stage.getChildCount());
         }
     }
@@ -332,6 +343,56 @@ public class PlaybackTest {
         a.onBackPressed();assertFalse(active.active());
         remote(menu,KeyEvent.KEYCODE_DPAD_LEFT);assertTrue(menu.close());
         assertSame(row,menu.findFocus());
+    }
+    @Test public void profileHistoryIsSeparateAndOriginalDataRemains(){
+        MainActivity a=controller.get();
+        Store original=new Store(a);
+        original.favorite("film",true);original.progress("film",15000,60000);
+        original.seriesProgress("series",true);
+        a.getSharedPreferences("profiles",0).edit().putString("active","other").apply();
+        Store other=new Store(a);
+        assertFalse(other.hasFavorites());assertFalse(other.hasProgress());
+        assertFalse(other.seriesProgress("series"));assertEquals(0,other.position("film"));
+        other.progress("film",21000,60000);
+        a.getSharedPreferences("profiles",0).edit().remove("active").apply();
+        assertTrue(new Store(a).favorite("film"));assertEquals(15000,new Store(a).position("film"));
+        assertEquals(21000,other.position("film"));
+    }
+    @Test public void startupChooserActivatesSelectedProfile(){
+        MainActivity a=controller.get();
+        a.getSharedPreferences("profiles",0).edit().putString("name.second","Alex").apply();
+        boolean[] chosen={false};
+        new Profiles(a,true,()->chosen[0]=true).show();
+        android.app.Dialog chooser=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        View tile=chooser.getWindow().getDecorView().findViewWithTag("profile:second");
+        assertTrue(tile.performClick());
+        assertTrue(chosen[0]);assertFalse(chooser.isShowing());
+        assertEquals("Alex",Profiles.current(a));
+    }
+    @Test public void continueUsesMostRecentEpisode(){
+        Store s=new Store(controller.get());
+        Content one=live("one"),two=live("two");
+        s.progress(one.key(),15000,60000);s.progress(two.key(),18000,60000);
+        s.lastEpisode("series",two.key());
+        assertEquals(1,s.resumeEpisode("series",java.util.Arrays.asList(one,two)));
+        s.progress(two.key(),60000,60000);
+        assertEquals(0,s.resumeEpisode("series",java.util.Arrays.asList(one,two)));
+    }
+    @Test public void episodeActionsRespectBoundaries(){
+        assertEquals(0,Playback.actionAt(500,90000,1000,9000,true));
+        assertEquals(1,Playback.actionAt(1000,90000,1000,9000,true));
+        assertEquals(0,Playback.actionAt(9000,90000,1000,9000,true));
+        assertEquals(2,Playback.actionAt(80000,90000,1000,9000,true));
+        assertEquals(0,Playback.actionAt(80000,90000,1000,9000,false));
+        assertEquals(0,Playback.actionAt(80000,-1,1000,9000,true));
+    }
+    @Test public void lockedFocusCannotAutoTune()throws Exception{
+        lock(false);
+        first.requestFocus();first.performClick();layoutStage();
+        second.requestFocus();advance(300);
+        assertEquals("one",((Playback)stage.getChildAt(1)).item().id);
+        second.performClick();dialog().cancel();
+        assertEquals("one",((Playback)stage.getChildAt(1)).item().id);
     }
     @Test public void exitNeedsConfirmation(){
         MainActivity a=controller.get();

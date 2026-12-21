@@ -1,3 +1,11 @@
+# NightWave IPTV 0.12.0
+
+- Live-Vorschau behält beim Senderwechsel die Player-Instanz und prüft den Senderschutz.
+- Lokale Profile für Favoriten, Wiedergabestand und Serienintro-Marken.
+- Transparente Wiedergabesteuerung mit Schnellzugriff auf Bildformat, Tonspur und Untertitel.
+- Intro anhand eigener Zeitmarken überspringen, nächste Folge zehn Sekunden vor dem Ende auswählen.
+- Bis zu drei Neuverbindungsversuche bei bestimmten Netzwerkfehlern und Zugang zu den VPN-Einstellungen von Android.
+
 # NightWave IPTV 0.11.0
 
 - Fernbedienung startet im Live-TV auf einem Sender. Der EPG-Button blockiert die Vorschau nicht mehr.

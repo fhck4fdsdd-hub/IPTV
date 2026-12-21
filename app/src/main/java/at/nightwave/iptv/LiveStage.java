@@ -97,22 +97,37 @@ final class LiveStage extends FrameLayout {
             session.layout(bounds.left,bounds.top,bounds.right,bounds.bottom);
         }
     }
+    private Runnable pendingTune;
+    private void cancelTune(){
+        if(pendingTune!=null)removeCallbacks(pendingTune);
+        pendingTune=null;
+    }
     void bind(View row,Content item){
         channels.put(item,row);
         View.OnFocusChangeListener animation=row.getOnFocusChangeListener();
         row.setOnFocusChangeListener((v,focused)->{
             if(animation!=null)animation.onFocusChange(v,focused);
-            if(focused && !restoring && session!=null && !session.fullscreen() && item!=session.item())close();
+            cancelTune();
+            if(!focused || restoring || session==null || session.fullscreen() || item==session.item())return;
+            // Do not prompt for PINs or open dozens of streams while scrolling through a list.
+            if(host.locks.locked(item))return;
+            pendingTune=()->{
+                pendingTune=null;
+                if(session!=null && !session.fullscreen() && row.isFocused() && row.isShown())choose(row,item);
+            };
+            postDelayed(pendingTune,220);
         });
         row.setOnClickListener(v->choose(v,item));
         row.setOnLongClickListener(v->{close();host.showDetail(item);return true;});
     }
     private void choose(View row,Content item){
+        cancelTune();
         if(session!=null && item==session.item()){expand();return;}
-        close();
         if(!Network.webUrl(item.url)){host.toast("Keine gültige Stream-Adresse vorhanden.");return;}
         host.locks.allow(item,()->{
-            if(row.isAttachedToWindow() && isShown())begin(row,item);
+            if(!row.isAttachedToWindow() || !isShown())return;
+            if(session==null)begin(row,item);
+            else session.tune(new ArrayList<>(channels.keySet()),item);
         },()->{});
     }
     private void begin(View row,Content item){
@@ -169,6 +184,7 @@ final class LiveStage extends FrameLayout {
         return true;
     }
     void close(){
+        cancelTune();
         if(session==null)return;
         if(guide!=null)guide.cancel(true);
         Playback old=session;

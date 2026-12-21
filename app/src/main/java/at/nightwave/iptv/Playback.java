@@ -18,7 +18,7 @@ final class Playback extends FrameLayout {
     enum State { IDLE, LOADING, PREVIEW, FULLSCREEN, PAUSED, ERROR }
     private final Activity host;
     private final Store store;
-    private final List<Content> queue;
+    private List<Content> queue;
     private final String seriesKey;
     private final Runnable back;
     private final PlayerView video;
@@ -27,7 +27,7 @@ final class Playback extends FrameLayout {
     private final FrameLayout chrome;
     private final Intro spinner;
     final ChannelLock locks;
-    private final TextView title, subtitle, prev, next, retry;
+    private final TextView title, subtitle, prev, next, retry, suggestion;
     private final Handler handler=new Handler(Looper.getMainLooper());
     private ExoPlayer player;
     private State state=State.IDLE;
@@ -55,16 +55,32 @@ final class Playback extends FrameLayout {
         controls=findViewById(R.id.controls);
         controls.setShowNextButton(false);
         controls.setShowPreviousButton(false);
-        controls.setShowSubtitleButton(true);
+        controls.setShowSubtitleButton(false);
         controls.setShowTimeoutMs(0);
         controls.show();
         View gear=controls.findViewById(androidx.media3.ui.R.id.exo_settings);
-        if(gear!=null)gear.setOnClickListener(v->options.open(player,this::externalPlayer,this::showQueue));
+        if(gear!=null){gear.setVisibility(GONE);gear.setFocusable(false);gear.setOnClickListener(null);}
+        View shade=controls.findViewById(androidx.media3.ui.R.id.exo_controls_background);
+        if(shade!=null)shade.setBackgroundColor(0x19020915);
+        View bottom=controls.findViewById(androidx.media3.ui.R.id.exo_bottom_bar);
+        if(bottom!=null)bottom.setBackgroundColor(Color.TRANSPARENT);
+        LayoutParams frame=(LayoutParams)controls.getLayoutParams();
+        frame.bottomMargin=dp(55);controls.setLayoutParams(frame);
+        LinearLayout dock=new LinearLayout(a);dock.setGravity(Gravity.CENTER);
+        String[] actions={"Bildformat","Tonspur","Untertitel"};
+        for(int i=0;i<actions.length;i++){
+            int action=i;
+            TextView quick=button(actions[i],()->options.quick(player,action));
+            quick.setTag("player:quick:"+i);quick.setTextSize(14);quick.setPadding(dp(9),0,dp(9),0);
+            LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(-2,dp(42));
+            slot.setMargins(dp(3),0,dp(3),0);dock.addView(quick,slot);
+        }
+        chrome.addView(dock,new LayoutParams(-1,dp(55),Gravity.BOTTOM));
         View fade=new View(a);
         fade.setBackground(new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{0xea060d18,0x91060d18,0x00060d18}));
-        chrome.addView(fade,0,new LayoutParams(-1,dp(138),Gravity.BOTTOM));
+            new int[]{0xee071020,0xa1121c38,0x00121c38}));
+        chrome.addView(fade,0,new LayoutParams(-1,dp(184),Gravity.BOTTOM));
         LinearLayout bar=new LinearLayout(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(14),dp(14),dp(14),dp(30));
@@ -93,10 +109,15 @@ final class Playback extends FrameLayout {
         LinearLayout.LayoutParams gap=new LinearLayout.LayoutParams(-2,-2);
         gap.setMargins(dp(6),0,dp(6),0);
         bar.addView(next,gap);
-        TextView settings=button("⚙",()->options.open(player,this::externalPlayer,this::showQueue));
-        settings.setContentDescription("Einstellungen für Bild, Ton und Untertitel");
+        TextView settings=button("⚙",()->options.open(player,this::externalPlayer,this::showQueue,isEpisode()?this::markers:null));
+        settings.setTag("player:settings");settings.setContentDescription("Einstellungen für Bild, Ton und Untertitel");
         bar.addView(settings);
         chrome.addView(bar,new LayoutParams(-1,-2,Gravity.TOP));
+        suggestion=button("",this::acceptSuggestion);
+        suggestion.setBackground(Ui.pill(a,0xe5233756,16));
+        suggestion.setVisibility(GONE);
+        LayoutParams corner=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
+        corner.setMargins(dp(14),0,dp(22),dp(138));addView(suggestion,corner);
         spinner=new Intro(a,false);
         addView(spinner,new LayoutParams(dp(56),dp(56),Gravity.CENTER));
         retry=button("Stream nicht verfügbar · Erneut versuchen",()->start(position,true));
@@ -115,7 +136,7 @@ final class Playback extends FrameLayout {
         t.setMinWidth(dp(44));t.setMinHeight(dp(44));
         t.setTextColor(Ui.textStates(Ui.TEXT,Ui.BG,Ui.ACCENT));
         t.setBackground(Ui.pill(host,0x99253649,22));t.setFocusable(true);
-        t.setOnClickListener(v->action.run());
+        Ui.bindFocus(t,t,1.05f,dp(3));t.setOnClickListener(v->action.run());
         return t;
     }
     void programTitle(String label){subtitle.setText("●  LIVE    "+label);}
@@ -191,6 +212,9 @@ final class Playback extends FrameLayout {
     }
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         if(full){
+            if(suggestion.getVisibility()==VISIBLE && (suggestion.isPressed() ||
+                e.getX()>=suggestion.getLeft() && e.getX()<suggestion.getRight() &&
+                e.getY()>=suggestion.getTop() && e.getY()<suggestion.getBottom()))return super.dispatchTouchEvent(e);
             int action=e.getActionMasked();
             touching=action!=MotionEvent.ACTION_UP && action!=MotionEvent.ACTION_CANCEL;
             boolean hidden=chrome.getVisibility()!=VISIBLE;
@@ -202,6 +226,11 @@ final class Playback extends FrameLayout {
     @Override public boolean dispatchKeyEvent(KeyEvent e){
         if(full && e.getAction()==KeyEvent.ACTION_DOWN && e.getKeyCode()!=KeyEvent.KEYCODE_BACK){
             int key=e.getKeyCode();
+            if(suggestion.getVisibility()==VISIBLE && chrome.getVisibility()!=VISIBLE &&
+                (key==KeyEvent.KEYCODE_DPAD_CENTER || key==KeyEvent.KEYCODE_ENTER)){
+                if(e.getRepeatCount()==0)acceptSuggestion();
+                return true;
+            }
             if(key==KeyEvent.KEYCODE_CHANNEL_UP || key==KeyEvent.KEYCODE_CHANNEL_DOWN){
                 switchItem(index+(key==KeyEvent.KEYCODE_CHANNEL_UP?1:-1));return true;
             }
@@ -233,13 +262,25 @@ final class Playback extends FrameLayout {
         }
     }
     void start(long offset,boolean play){
-        position=offset;resumePlay=play;
+        handler.removeCallbacks(reconnect);handler.removeCallbacks(offer);
+        suggestion.setVisibility(GONE);position=offset;resumePlay=play;
+        if(isEpisode())handler.postDelayed(offer,300);
         if(player==null){
             player=PlayerPreferences.build(host);
             video.setPlayer(player); controls.setPlayer(player);
             player.setAudioAttributes(AudioAttributes.DEFAULT,true);
             player.setHandleAudioBecomingNoisy(true);
             player.addListener(new Player.Listener(){
+                @Override public void onPlayerError(PlaybackException error){
+                    if(player==null || !Network.webUrl(item().url) || reconnects>=3)return;
+                    int code=error.errorCode;
+                    if(code==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                        code==PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT ||
+                        code==PlaybackException.ERROR_CODE_IO_UNSPECIFIED){
+                        handler.removeCallbacks(reconnect);
+                        handler.postDelayed(reconnect,1500L<<reconnects++);
+                    }
+                }
                 @Override public void onEvents(Player source,Player.Events events){
                     if(player!=source)return;
                     update();
@@ -269,6 +310,7 @@ final class Playback extends FrameLayout {
         update();if(full)reveal();
     }
     void stop(){
+        handler.removeCallbacksAndMessages(null);suggestion.setVisibility(GONE);
         locks.dismiss();options.dismiss();
         if(player==null)return;
         saveProgress();position=position();resumePlay=playing();
@@ -278,6 +320,71 @@ final class Playback extends FrameLayout {
         controls.setPlayer(null);video.setPlayer(null);
         old.release();update();
     }
+    // The preview has already passed the host's channel lock check.
+    void tune(List<Content> items,Content channel){
+        int target=items.indexOf(channel);
+        if(full || player==null || target<0 || channel.kind!=Content.Kind.LIVE)return;
+        queue=items;index=target;reconnects=0;
+        start(-1,true);
+        if(onChannelChanged!=null)onChannelChanged.accept(channel);
+    }
+    private int reconnects;
+    private final Runnable reconnect=()->{
+        if(player!=null && state==State.ERROR)start(item().kind==Content.Kind.LIVE?-1:position,resumePlay);
+    };
+    private boolean isEpisode(){return item().kind==Content.Kind.EPISODE && !seriesKey.isEmpty();}
+    private long marker(String key){return store.p.getLong(store.key(key,seriesKey),0);}
+    private static String time(long millis){
+        return String.format(java.util.Locale.GERMANY,"%02d:%02d",millis/60000,millis/1000%60);
+    }
+    private void markers(){
+        if(player==null || !isEpisode())return;
+        long at=Math.max(0,position());
+        long start=marker("introFrom_"),end=marker("introTo_");
+        String from=store.key("introFrom_",seriesKey),to=store.key("introTo_",seriesKey);
+        new AlertDialog.Builder(host).setTitle("Serienintro   ·   "+time(start)+" – "+time(end))
+            .setItems(new String[]{"Anfang bei "+time(at),"Ende bei "+time(at),"Marken löschen"},(d,n)->{
+                android.content.SharedPreferences.Editor edit=store.p.edit();
+                if(n==0){edit.putLong(from,at);if(at>=end)edit.remove(to);}
+                else if(n==1){
+                    if(at<=start){Toast.makeText(host,"Das Ende muss nach dem Anfang liegen.",Toast.LENGTH_SHORT).show();return;}
+                    edit.putLong(to,at);
+                }else edit.remove(from).remove(to);
+                edit.apply();
+                Toast.makeText(host,n==2?"Marken entfernt":"Für dieses Profil und diese Serie gespeichert",Toast.LENGTH_SHORT).show();
+            }).setNegativeButton("Schließen",null).show();
+    }
+    static int actionAt(long pos,long duration,long from,long to,boolean next){
+        if(pos<0 || duration<=0 || pos>=duration)return 0;
+        if(next && duration-pos<=10000)return 2;
+        return pos>=from && pos<to && to<duration?1:0;
+    }
+    private int actionNow(){
+        if(!full || player==null || !isEpisode() || state==State.ERROR)return 0;
+        return actionAt(position(),player.getDuration(),marker("introFrom_"),marker("introTo_"),
+            index+1<queue.size() && queue.get(index+1).kind==Content.Kind.EPISODE);
+    }
+    private void acceptSuggestion(){
+        int action=actionNow();
+        if(action==1)player.seekTo(marker("introTo_"));
+        if(action==2)switchItem(index+1);
+        suggestion.setVisibility(GONE);
+    }
+    private final Runnable offer=new Runnable(){
+        public void run(){
+            if(player==null || !isEpisode())return;
+            int action=actionNow();
+            if(action==0)suggestion.setVisibility(GONE);
+            else{
+                suggestion.setText(action==1?"Intro überspringen  ›":"Nächste Folge  ›");
+                if(suggestion.getVisibility()!=VISIBLE){
+                    suggestion.setVisibility(VISIBLE);suggestion.setAlpha(0f);suggestion.setTranslationY(dp(8));
+                    suggestion.animate().alpha(1).translationY(0).setDuration(180).start();
+                }
+            }
+            handler.postDelayed(this,450);
+        }
+    };
     private void switchItem(int target){
         if(target<0 || target>=queue.size() || player==null)return;
         if(!Network.webUrl(queue.get(target).url))return;
@@ -285,7 +392,7 @@ final class Playback extends FrameLayout {
         ExoPlayer current=player;
         locks.allow(queue.get(target),()->{
             if(player!=current)return;
-            saveProgress();index=target;start(-1,true);
+            saveProgress();reconnects=0;index=target;start(-1,true);
             if(onChannelChanged!=null)onChannelChanged.accept(item());
         },()->{});
     }
@@ -315,6 +422,8 @@ final class Playback extends FrameLayout {
     private void saveProgress() {
         if(player==null||queue.isEmpty()||queue.get(index).kind==Content.Kind.LIVE)return;
         long duration=player.getDuration(),position=player.getCurrentPosition();
-        if(duration>0&&duration!=C.TIME_UNSET){store.progress(queue.get(index).key(),position,duration);if(!seriesKey.isEmpty()&&position>3000&&position<duration-10000)store.seriesProgress(seriesKey,true);}
+        if(duration>0&&duration!=C.TIME_UNSET){store.progress(queue.get(index).key(),position,duration);if(!seriesKey.isEmpty()&&position>3000&&position<duration-10000){
+            store.seriesProgress(seriesKey,true);store.lastEpisode(seriesKey,item().key());
+        }}
     }
 }

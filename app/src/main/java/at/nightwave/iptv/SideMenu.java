@@ -36,7 +36,7 @@ final class SideMenu extends FrameLayout {
         heading.setLetterSpacing(.18f);heading.setPadding(dp(16),0,0,dp(22));
         stack.addView(heading);
         View selected=null;
-        String[] names={"Start","Live-TV","Filme","Serien","Favoriten","Suche","Weiter ansehen","Aufnahmen","Mehr"};
+        String[] names={"Start","Live-TV","Filme","Serien","Favoriten","Suche","Weiter ansehen","Aufnahmen","Profile","Mehr"};
         for(String name:names){
             boolean here=current.equals(name);
             TextView t=a.text(name.equals("Live-TV")?"Live TV":name,16,Ui.TEXT,true);

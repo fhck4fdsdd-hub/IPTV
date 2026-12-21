@@ -14,7 +14,12 @@ import java.nio.charset.StandardCharsets;
 final class Store {
     private static final String ALIAS="NightWaveProviderKey";
     final SharedPreferences p;
-    Store(Context c) { p=c.getSharedPreferences("nightwave",Context.MODE_PRIVATE); }
+    private final String scope;
+    Store(Context c) {
+        p=c.getSharedPreferences("nightwave",Context.MODE_PRIVATE);
+        String id=c.getSharedPreferences("profiles",0).getString("active","main");
+        scope=id.equals("main")?"":"user."+id+".";
+    }
     private SecretKey key() throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null);
         if(ks.containsAlias(ALIAS)) return (SecretKey)ks.getKey(ALIAS,null);
@@ -52,13 +57,28 @@ final class Store {
         try { byte[] b=MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)); char[] out=new char[b.length*2];String hex="0123456789abcdef";for(int i=0;i<b.length;i++){out[i*2]=hex.charAt((b[i]&255)>>>4);out[i*2+1]=hex.charAt(b[i]&15);}return new String(out); }
         catch(Exception ignored) { return Integer.toHexString(s.hashCode()); }
     }
-    String key(String prefix,String id) { return prefix+hash(id); }
-    boolean hasFavorites() { for(java.util.Map.Entry<String,?> entry:p.getAll().entrySet())if(entry.getKey().startsWith("fav_")&&Boolean.TRUE.equals(entry.getValue()))return true;return false; }
-    boolean hasProgress() { for(java.util.Map.Entry<String,?> entry:p.getAll().entrySet()){String k=entry.getKey();if(k.startsWith("pos_")&&entry.getValue() instanceof Long&&(Long)entry.getValue()>0)return true;if(k.startsWith("series_")&&Boolean.TRUE.equals(entry.getValue()))return true;}return false;}
+    String key(String prefix,String id) { return scope+prefix+hash(id); }
+    boolean hasFavorites() { for(java.util.Map.Entry<String,?> entry:p.getAll().entrySet())if(entry.getKey().startsWith(scope+"fav_")&&Boolean.TRUE.equals(entry.getValue()))return true;return false; }
+    boolean hasProgress() { for(java.util.Map.Entry<String,?> entry:p.getAll().entrySet()){String k=entry.getKey();if(k.startsWith(scope+"pos_")&&entry.getValue() instanceof Long&&(Long)entry.getValue()>0)return true;if(k.startsWith(scope+"series_")&&Boolean.TRUE.equals(entry.getValue()))return true;}return false;}
     boolean favorite(String id) { return p.getBoolean(key("fav_",id),false); }
     void favorite(String id,boolean yes) { p.edit().putBoolean(key("fav_",id),yes).apply(); }
     boolean seriesProgress(String id) { return p.getBoolean(key("series_",id),false); }
     void seriesProgress(String id,boolean yes) { p.edit().putBoolean(key("series_",id),yes).apply(); }
+    void lastEpisode(String series,String episode){
+        p.edit().putString(key("recent_",series),episode).apply();
+    }
+    int resumeEpisode(String series,java.util.List<Content> episodes){
+        String last=p.getString(key("recent_",series),"");
+        int fallback=-1;
+        for(int i=0;i<episodes.size();i++){
+            String id=episodes.get(i).key();
+            if(position(id)>0){
+                if(id.equals(last))return i;
+                if(fallback<0)fallback=i;
+            }
+        }
+        return fallback;
+    }
     long position(String id) { return p.getLong(key("pos_",id),0); }
     long duration(String id) { return p.getLong(key("dur_",id),0); }
     void progress(String id,long position,long duration) {

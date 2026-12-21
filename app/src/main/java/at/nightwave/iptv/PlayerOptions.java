@@ -44,17 +44,24 @@ final class PlayerOptions {
         if(dialog!=null)dialog.dismiss();
         clock.removeCallbacksAndMessages(null);sleepAt=0;
     }
-    void open(ExoPlayer player,Runnable external,Runnable queue){
+    void quick(ExoPlayer player,int n){
         if(player==null)return;
-        show("Wiedergabe",new String[]{"Bildformat   ·   "+FORMATS[format],"Audiospur","Untertitel",
+        if(n==0)show("Bildformat",FORMATS,format,i->{
+            format=i;preferences.edit().putInt("format",i).apply();
+            View parent=(View)video.getParent();apply(true,parent.getWidth(),parent.getHeight());
+        });
+        if(n==1)tracks(player,C.TRACK_TYPE_AUDIO,"Audiospur");
+        if(n==2)tracks(player,C.TRACK_TYPE_TEXT,"Untertitel");
+    }
+    void open(ExoPlayer player,Runnable external,Runnable queue,Runnable markers){
+        if(player==null)return;
+        String[] rows=new String[]{"Bildformat   ·   "+FORMATS[format],"Audiospur","Untertitel",
             "Videoqualität","Stream-Informationen","Extern öffnen","Geschwindigkeit",
-            "Sender und Folgen","Schlaf-Timer"+(sleepAt>0?"  ·  "+Math.max(1,(sleepAt-android.os.SystemClock.uptimeMillis()+59999)/60000)+" Min.":""),"Wiedergabe-Standards"},-1,n->{
-            if(n==0)show("Bildformat",FORMATS,format,i->{
-                format=i;preferences.edit().putInt("format",i).apply();
-                View parent=(View)video.getParent();apply(true,parent.getWidth(),parent.getHeight());
-            });
-            if(n==1)tracks(player,C.TRACK_TYPE_AUDIO,"Audiospur");
-            if(n==2)tracks(player,C.TRACK_TYPE_TEXT,"Untertitel");
+            "Sender und Folgen","Schlaf-Timer"+(sleepAt>0?"  ·  "+Math.max(1,(sleepAt-android.os.SystemClock.uptimeMillis()+59999)/60000)+" Min.":""),"Wiedergabe-Standards"};
+        if(markers!=null){rows=Arrays.copyOf(rows,11);rows[10]="Intro für diese Serie festlegen";}
+        show("Wiedergabe",rows,-1,n->{
+            if(n==10)markers.run();
+            if(n<=2)quick(player,n);
             if(n==3)tracks(player,C.TRACK_TYPE_VIDEO,"Videoqualität");
             if(n==4){
                 Format v=player.getVideoFormat(),a=player.getAudioFormat();

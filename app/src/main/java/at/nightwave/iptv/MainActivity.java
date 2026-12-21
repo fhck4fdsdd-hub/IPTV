@@ -69,19 +69,27 @@ public final class MainActivity extends Activity {
         store=new Store(this);
         try{if(store.p.contains("xmltv"))customGuide=store.unseal(store.p.getString("xmltv",""));}catch(Exception ignored){}
         catalogCache=new CatalogCache(this);provider=store.provider();
-        if(provider==null)showSetup(false);else restoreOrLoad(provider);
+        if(provider==null)showSetup(false);
+        else if(b==null){
+            profiles=new Profiles(this,true,()->{store=new Store(this);restoreOrLoad(provider);});
+            profiles.show();
+            return;
+        }else restoreOrLoad(provider);
         if(b==null && !loading){showIntro();finishIntro();}
     }
     @Override protected void onResume() {
         super.onResume();
         if(root!=null&&!setup&&!loading) {if(detail&&displayedDetail!=null&&detailData!=null)drawDetail(displayedDetail,detailData,"");else render();}
     }
+    private Profiles profiles;
+    void profilesClosed(Profiles dialog){if(profiles==dialog)profiles=null;}
     private boolean initialMenu=true;
     private SideMenu menu;
     private LiveStage stage;
     private Timeline timeline;
     @Override public void onConfigurationChanged(Configuration config){
         super.onConfigurationChanged(config);
+        if(root==null)return;
         if(stage!=null && stage.active())stage.resize(config.screenWidthDp>=600);
         else if(!loading && !setup){
             if(detail && detailData!=null)drawDetail(displayedDetail,detailData,"");
@@ -92,7 +100,7 @@ public final class MainActivity extends Activity {
         if(stage!=null)stage.close();
         locks.dismiss();closePairing(true);super.onStop();
     }
-    @Override protected void onDestroy() { generation++;closePairing(true);cancelImport();guideWorker.shutdownNow();worker.shutdownNow();cacheWorker.shutdown();super.onDestroy(); }
+    @Override protected void onDestroy() { if(profiles!=null)profiles.dismiss();generation++;closePairing(true);cancelImport();guideWorker.shutdownNow();worker.shutdownNow();cacheWorker.shutdown();super.onDestroy(); }
     void cancelImport(){if(importSession!=null){importSession.cancel();importSession=null;}if(importTask!=null){importTask.cancel(true);importTask=null;}}
     static boolean sameProvider(Provider a,Provider b){
         return a!=null&&b!=null&&a.type==b.type&&a.address.equals(b.address)&&a.username.equals(b.username)&&a.password.equals(b.password);
@@ -288,7 +296,7 @@ public final class MainActivity extends Activity {
         scroll.addView(body,new ScrollView.LayoutParams(-1,-2));
         stage=new LiveStage(this,root,scroll);
         if(nav)menu=new SideMenu(this,stage,tab,name->{
-            if(name.equals("Aufnahmen"))Recordings.library(this);else if(name.equals("Mehr"))showMenu();else select(name);
+            if(name.equals("Profile"))switchProfile();else if(name.equals("Aufnahmen"))Recordings.library(this);else if(name.equals("Mehr"))showMenu();else select(name);
         });
         setContentView(nav?menu:stage);
         if(!loading)finishIntro();
@@ -299,14 +307,34 @@ public final class MainActivity extends Activity {
             }});
         }
     }
+    private void switchProfile(){
+        closePreview();
+        profiles=new Profiles(this,false,()->{
+            generation++;store=new Store(this);resetNavigation();detail=false;displayedDetail=null;
+            initialMenu=false;render();
+        });
+        profiles.show();
+    }
+    private String vpnLabel(){
+        try{
+            android.net.ConnectivityManager cm=getSystemService(android.net.ConnectivityManager.class);
+            android.net.NetworkCapabilities network=cm.getNetworkCapabilities(cm.getActiveNetwork());
+            if(network!=null)return network.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)?"VPN   ·   aktiv":"VPN   ·   nicht erkannt";
+        }catch(RuntimeException ignored){}
+        return "VPN   ·   Status unbekannt";
+    }
     void showMenu() {
-        String[] options={"Weiter ansehen","Inhalte aktualisieren","Einstellungen","Senderschutz · PIN","Wiedergabe","EPG-Quelle"};
+        String[] options={"Weiter ansehen","Inhalte aktualisieren","Einstellungen","Senderschutz · PIN","Wiedergabe","EPG-Quelle",vpnLabel(),"Profil   ·   "+Profiles.current(this)};
         new AlertDialog.Builder(this).setTitle("NightWave").setItems(options,(d,n)->{
             if(n==0)select("Weiter ansehen");else if(n==1&&provider!=null)load(provider,false);else if(n==2)showSetup(true);
             else if(n==3){
                 if(stage!=null)stage.close();
                 locks.manage(()->{toast("Senderschutz aktualisiert");render();});
             }else if(n==4)PlayerPreferences.show(this);else if(n==5)guideSettings();
+            else if(n==6){
+                try{startActivity(new Intent(android.provider.Settings.ACTION_VPN_SETTINGS));}
+                catch(Exception e){toast("Auf diesem Gerät bitte die VPN-App direkt öffnen.");}
+            }else if(n==7)switchProfile();
         }).show();
     }
     void heading(String title,String sub) {add(body,text(title,tv?30:27,TEXT,true),-1,-2,6);if(!sub.isEmpty())add(body,text(sub,15,MUTED,false),-1,-2,18);}
@@ -1062,12 +1090,10 @@ public final class MainActivity extends Activity {
         LinearLayout actions=horizontal();open(actions);actions.setPadding(0,dp(6),0,dp(6));
         String primary=null;
         if(i.kind==Content.Kind.SERIES){
-            for(int ep=0;ep<d.episodes.size();ep++){
-                if(store.position(d.episodes.get(ep).key())>0){
-                    final int resume=ep;
-                    TextView r=button("▶  Fortsetzen: "+d.episodes.get(ep).title,()->play(d.episodes,resume),true);
-                    r.setTag("f:detail:resume");r.setMaxLines(1);r.setEllipsize(TextUtils.TruncateAt.END);r.setMaxWidth(dp(360));beside(actions,r,-2,-2);primary="f:detail:resume";break;
-                }
+            final int resume=store.resumeEpisode(i.key(),d.episodes);
+            if(resume>=0){
+                    TextView r=button("▶  Fortsetzen: "+d.episodes.get(resume).title,()->play(d.episodes,resume),true);
+                    r.setTag("f:detail:resume");r.setMaxLines(1);r.setEllipsize(TextUtils.TruncateAt.END);r.setMaxWidth(dp(360));beside(actions,r,-2,-2);primary="f:detail:resume";
             }
         } else {
             String label=store.position(i.key())>0?"▶  Fortsetzen":"▶  Abspielen";
@@ -1260,12 +1286,13 @@ public final class MainActivity extends Activity {
         else if(detail){detail=false;render();}
         else if(!setup&&!"Alle".equals(category)&&(tab.equals("Filme")||tab.equals("Serien")||tab.equals("Live-TV")))switchCategory("Alle",null);
         else if(!"Start".equals(tab)&&!setup)select("Start");
-        else{
+        else confirmExit();
+    }
+    void confirmExit(){
             AlertDialog exit=new AlertDialog.Builder(this).setTitle("NightWave schließen?")
                 .setMessage("Möchtest du die App wirklich verlassen?")
                 .setNegativeButton("Hier bleiben",null)
                 .setPositiveButton("Schließen",(d,w)->finish()).show();
             exit.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus();
-        }
     }
 }
