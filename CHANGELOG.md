@@ -1,3 +1,9 @@
+# NightWave IPTV 1.0.1
+
+- Neues App-Symbol mit mintfarbenem und violettem Verlauf, randfüllendem Hintergrund und angepasstem Zuschnitt für runde Symbole.
+- Breiteres Logo für die Android-TV-Kachel.
+- Pulsierendes Logo mit wechselndem Licht beim Start und beim Laden. Bei deaktivierten Systemanimationen bleibt das Logo ruhig.
+
 # NightWave IPTV 1.0.0
 
 - Erste reguläre Veröffentlichung mit signierter Release-APK.

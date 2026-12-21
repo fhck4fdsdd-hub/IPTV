@@ -8,7 +8,7 @@
     <uses-feature android:name="android.software.leanback" android:required="false"/>
     <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
     <application android:allowBackup="false" android:largeHeap="true" android:label="NightWave IPTV" android:theme="@style/AppTheme"
-        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:banner="@drawable/tv_banner" android:usesCleartextTraffic="true"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round" android:banner="@drawable/tv_banner" android:usesCleartextTraffic="true"
         android:supportsRtl="true">
         <service android:name=".Recorder" android:foregroundServiceType="dataSync" android:exported="false"/>
         <activity android:name=".PlayerActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="orientation|screenSize|keyboardHidden"/>

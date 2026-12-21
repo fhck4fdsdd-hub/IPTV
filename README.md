@@ -1,4 +1,4 @@
-# NightWave IPTV · Version 1.0.0
+# NightWave IPTV · Version 1.0.1
 
 [Aktuelle APK bei GitHub Releases](https://github.com/fhck4fdsdd-hub/IPTV/releases/latest)
 

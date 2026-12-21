@@ -577,11 +577,23 @@ public class PlaybackTest {
         assertFalse(picker.isShowing());assertNull(child(decor,Intro.class));
         assertNotNull(child(decor,SideMenu.class));
     }
+    @Test public void pulsePeaksDuringStartupAndLoopsSmoothly(){
+        assertEquals(0f,Intro.pulse(0),.001f);
+        assertEquals(1f,Intro.pulse(720),.001f);
+        assertEquals(0f,Intro.pulse(1440),.001f);
+        assertEquals(Intro.pulse(180),Intro.pulse(1620),.001f);
+    }
     @Test public void launcherUsesAdaptiveLayers(){
         android.graphics.drawable.Drawable icon=controller.get().getDrawable(R.mipmap.ic_launcher);
         assertTrue(icon instanceof android.graphics.drawable.AdaptiveIconDrawable);
         android.graphics.drawable.AdaptiveIconDrawable adaptive=(android.graphics.drawable.AdaptiveIconDrawable)icon;
         assertNotNull(adaptive.getBackground());assertNotNull(adaptive.getForeground());
+        assertNotNull(adaptive.getMonochrome());
+        android.graphics.drawable.AdaptiveIconDrawable round=(android.graphics.drawable.AdaptiveIconDrawable)
+            controller.get().getDrawable(R.mipmap.ic_launcher_round);
+        assertTrue(round.getForeground() instanceof android.graphics.drawable.InsetDrawable);
+        android.graphics.drawable.Drawable banner=controller.get().getDrawable(R.drawable.tv_banner);
+        assertEquals(16f/9,banner.getIntrinsicWidth()/(float)banner.getIntrinsicHeight(),.01f);
     }
     @Test public void nextEpisodeWorksWithProviderTimeAndNoSeriesId()throws Exception{
         MainActivity a=controller.get();
