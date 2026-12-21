@@ -142,10 +142,44 @@ public class PlaybackTest {
     @Test public void xmlGuideUsesAliasesAndIgnoresExpiredShows() throws Exception {
         String xml="<tv><channel id='demo'><display-name>News</display-name></channel>"+
             "<programme channel='demo' start='20250101090000 +0000' stop='20250101100000 +0000'><title>Old</title></programme>"+
-            "<programme channel='demo' start='20250101100000 +0000' stop='20250101110000 +0000'><title>Current</title></programme></tv>";
+            "<programme channel='demo' start='20250101100000 +0000' stop='20250101110000 +0000'><title>Current</title><category>Sport</category></programme></tv>";
         Guide g=Guide.parse(new java.io.ByteArrayInputStream(xml.getBytes("UTF-8")),Provider.xmlTimestamp("20250101103000 +0000"));
         assertTrue(g.lookup(film("News","",0)).contains("Current"));
+        assertEquals("Sport",g.list(live("News")).get(0).category);
         assertEquals("",g.lookup(film("Other","",0)));
+    }
+    @Test public void todayExcludesReplaysDuplicatesAndTomorrow(){
+        long now=java.time.Instant.parse("2026-03-28T23:00:00Z").toEpochMilli();
+        long until=Sports.midnight(now,java.time.ZoneId.of("Europe/Berlin"));
+        assertEquals(23*3600000L,until-now);
+        java.util.Map<String,Sports> matches=new java.util.LinkedHashMap<>();
+        java.util.List<Content.Program> entries=java.util.Arrays.asList(
+            new Content.Program("A gegen B",now-100,now+100,"","Sport"),
+            new Content.Program("Bundesliga",now+500,now+1000,""),
+            new Content.Program("Tennis",now-200,now,""),
+            new Content.Program("Fußball Highlights",now,now+200,""),
+            new Content.Program("Tagesschau",now,now+200,""),
+            new Content.Program("Champions League",until,until+1000,""));
+        Sports.collect(matches,live("ARD"),entries,now,until);
+        Sports.collect(matches,live("ARD HD"),entries,now,until);
+        assertEquals(2,matches.size());
+        assertTrue(matches.values().iterator().next().program.current(now));
+    }
+    @Test public void libraryToolbarSupportsRemote(){
+        MainActivity a=controller.get();
+        ((ViewGroup)stage.getParent()).removeView(stage);
+        SideMenu menu=new SideMenu(a,stage,"Aktuelles",choice->{});
+        a.setContentView(menu);
+        for(String name:new String[]{"Aktuelles","Suche","Aufnahmen","Einstellungen"})
+            menu.findViewWithTag("nav:"+name).setFocusableInTouchMode(true);
+        menu.open();
+        assertNull(menu.findViewWithTag("nav:Mehr"));
+        int[] keys={19,22,22,21,20};
+        String[] expected={"Suche","Aufnahmen","Einstellungen","Aufnahmen","Aktuelles"};
+        for(int i=0;i<keys.length;i++){
+            assertTrue(menu.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,keys[i])));
+            assertEquals("nav:"+expected[i],menu.findFocus().getTag());
+        }
     }
     @Test public void aspectOverrideOnlyAffectsFullscreen(){
         MainActivity a=controller.get();

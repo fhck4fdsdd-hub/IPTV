@@ -173,12 +173,12 @@ final class Provider {
                 to=epgTime(entries.optJSONObject(i+1),"start_timestamp","start");
             if(to>0 && to<=now)continue;
             String title=decode(str(e,"title"));
-            if(!title.isEmpty())list.add(new Content.Program(title,from,to,decode(str(e,"description"))));
+            if(!title.isEmpty())list.add(new Content.Program(title,from,to,decode(str(e,"description")),str(e,"category")));
         }
         list.sort(Comparator.comparingLong(p->p.start));
         return list;
     }
-    private List<Content.Program> shortGuide(Content item,long now)throws Exception{
+    List<Content.Program> shortGuide(Content item,long now)throws Exception{
         synchronized(schedules){
             if(now-cacheTime>300000){schedules.clear();cacheTime=now;}
             if(schedules.containsKey(item.id))return schedules.get(item.id);
@@ -206,6 +206,14 @@ final class Provider {
             throw e;
         }
     }
+    private String xmlUrl(String url){
+        return type==Type.XTREAM && url.isEmpty()?
+            base()+"/xmltv.php?username="+Network.encode(username)+"&password="+Network.encode(password):url;
+    }
+    Guide schedule(String url)throws Exception{
+        String resolved=xmlUrl(url);
+        return resolved.isEmpty()?null:xml(resolved,System.currentTimeMillis());
+    }
     List<Content.Program> programs(Content item,String url)throws Exception{
         long now=System.currentTimeMillis();
         if(type==Type.XTREAM && url.isEmpty()){
@@ -214,7 +222,7 @@ final class Provider {
                 if(!result.isEmpty())return result;
             }catch(IOException|JSONException ignored){}
             if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
-            url=base()+"/xmltv.php?username="+Network.encode(username)+"&password="+Network.encode(password);
+            url=xmlUrl(url);
         }
         return url.isEmpty()?Collections.emptyList():xml(url,now).list(item);
     }

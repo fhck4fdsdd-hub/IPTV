@@ -1,6 +1,6 @@
-# NightWave IPTV · Version 0.14.0
+# NightWave IPTV · Version 0.15.0
 
-Nach der Einrichtung wählst du beim App-Start dein lokales Profil. Das Hauptprofil übernimmt die bisherigen Favoriten und Wiedergabestände. Unter „Profile“ lassen sich weitere Profile anlegen, auswählen und umbenennen. Anbieter, PIN-Schutz, Aufnahmen und Geräteeinstellungen bleiben gemeinsam.
+Nach der Einrichtung wählst du beim App-Start dein lokales Profil. Das Hauptprofil übernimmt die bisherigen Favoriten und Wiedergabestände. Unter „Einstellungen → Profil“ lassen sich weitere Profile anlegen, auswählen und umbenennen. Anbieter, PIN-Schutz, Aufnahmen und Geräteeinstellungen bleiben gemeinsam.
 
 Mit offener Live-Vorschau wechseln ↑ und ↓ nach einer kurzen Pause automatisch den Sender. Bei gesperrten Sendern erst OK drücken und die PIN eingeben. Zurück schließt die Vorschau. Im Vollbild sind Bildformat, Tonspur und Untertitel direkt unter den Wiedergabesteuerungen erreichbar.
 
@@ -8,9 +8,11 @@ Unter dem Zahnrad → „Intro und Abspann festlegen“ kannst du die aktuelle P
 
 Bei vorhandener Folge kannst du im eingeblendeten Player oben direkt „Nächste Folge“ wählen. Für die zusätzliche Einblendung gegen Ende verwendet die App benannte ID3-Kapitel, optionale Anbieterfelder oder die selbst markierte Restzeit. Bei sehr späten Marken erscheint der Hinweis bei üblichen Folgenlängen spätestens 30 Sekunden vor Schluss. Ohne Marken schätzt die App den Zeitpunkt anhand der Laufzeit. Fehlt die Player-Laufzeit, prüft sie Xtream-, M3U- und gespeicherte Zeitangaben. Fehlen auch diese, kann nur eine explizite Abspannmarke den Hinweis auslösen. Der Hinweis wechselt die Folge erst auf Tastendruck.
 
-„Mehr“ zeigt den von Android gemeldeten VPN-Status und öffnet die Systemkonfiguration, sofern das Gerät dies unterstützt. NightWave stellt keinen eigenen VPN-Dienst bereit.
+In der Bibliothek erreichst du über „Aktuelles“ mit ↑ die Lupe. Mit → geht es weiter zu Aufnahmen und Einstellungen. Unter dem Zahnrad findest du auch den Profilwechsel.
 
-Im Live-TV öffnet „Kategorien“ die Sendergruppen und Sortierung. Der Fokus startet auf einem Sender. Mit OK öffnest du die Vorschau und mit erneutem OK das Vollbild. Rechts wählst du Sendungen auf der Zeitleiste aus. OK zeigt Details und Aufnahmeoptionen. Links gehst du zurück bis zum Sender und von dort ins Seitenmenü. Auf dem Touchscreen kannst du Sender oder Sendungen direkt antippen. Unter „Mehr → EPG-Quelle“ kannst du die automatische Programmquelle durch eine XMLTV-URL ersetzen.
+„Sport heute“ zeigt laufende und später am selben Tag beginnende Übertragungen aus dem EPG. OK öffnet Details und Aufnahmeplanung. Laufende Sendungen kannst du dort direkt ansehen. „Jetzt“ bezieht sich auf den Sendeplan. Titel, Kategorien und Sendernamen helfen bei der Zuordnung, deshalb können Einträge fehlen oder falsch zugeordnet sein. Gesperrte Sender bleiben ausgeblendet. Wenn das automatische XMLTV keine Treffer liefert, prüft NightWave bei Xtream zusätzlich bis zu zwölf Sportsender einzeln.
+
+Im Live-TV öffnet „Kategorien“ die Sendergruppen und Sortierung. Der Fokus startet auf einem Sender. Mit OK öffnest du die Vorschau und mit erneutem OK das Vollbild. Rechts wählst du Sendungen auf der Zeitleiste aus. OK zeigt Details und Aufnahmeoptionen. Links gehst du zurück bis zum Sender und von dort ins Seitenmenü. Auf dem Touchscreen kannst du Sender oder Sendungen direkt antippen. Unter „Einstellungen → EPG-Quelle“ kannst du die automatische Programmquelle durch eine XMLTV-URL ersetzen.
 
 „Aufnahmen“ enthält Timer und lokale Dateien. Unterstützt werden unverschlüsselte MPEG-TS-Streams und HLS mit TS-Segmenten. Eine Aufnahme gleichzeitig, bis zu sechs Stunden. Für Timer muss Android gegebenenfalls „Alarme und Erinnerungen“ erlauben. Nach einem Geräteneustart bitte geplante Aufnahmen entfernen und neu anlegen. Die Aufnahme benötigt eine freie Verbindung zum Anbieter. Die Dateien werden bei der Deinstallation gelöscht.
 
@@ -89,7 +91,7 @@ Das Projekt nutzt Gradle 8.9, Android Gradle Plugin 8.7.3 und AndroidX Media3 1.
 - Noch kein Test auf echtem Android-TV, Smartphone oder mit einem echten IPTV-Konto. Die tatsächliche Stream-Kompatibilität, Fernbedienungsnavigation und Anbieter-APIs müssen mit deinem Gerät überprüft werden.
 - M3U ist kein einheitlicher Film-/Serienkatalog: Filme und Episoden werden anhand von Pfad, Gruppenname und SxxExx-Muster erkannt. Details und Cover sind nur so vollständig wie die Daten des Anbieters.
 - EPG ist eine senderbezogene Programmübersicht, noch keine vollständige mehrtägige TV-Rasteransicht.
-- Keine Catch-up-, Aufnahme-, DRM-, Timeshift- oder Chromecast-Funktion. Kein Cloud-Sync, keine Mehranbieter-Funktion.
+- Keine Catch-up-, DRM-, Timeshift- oder Chromecast-Funktion. Kein Cloud-Sync, keine Mehranbieter-Funktion.
 - Media3 unterstützt viele Streamformate, aber Codecs sowie Serverkonfigurationen können die Wiedergabe beeinflussen. Manche Anbieter nutzen abweichende Xtream-API-Strukturen.
 - HTTPS ist empfohlen. HTTP ist für kompatible Anbieter und Stream-URLs erlaubt; Zugangsdaten und Streams können dabei unverschlüsselt übertragen werden. Die App fragt vor Verbindung mit einer per HTTP eingegebenen Anbieteradresse nach.
 - NightWave enthält keine Senderlisten, Filme, Serien oder Abonnements. Nutze nur Quellen, zu deren Nutzung du berechtigt bist.

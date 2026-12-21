@@ -10,7 +10,34 @@ final class SideMenu extends FrameLayout {
     private final ScrollView drawer;
     private final LiveStage stage;
     private final View active;
-    private View previous;
+    private View previous,first;
+    private final View[] tools=new View[3];
+
+    private View icon(MainActivity a,int index){
+        return new View(a){
+            final android.graphics.Paint pen=new android.graphics.Paint(1);
+            @Override protected void onDraw(android.graphics.Canvas c){
+                c.translate(getWidth()/2f,getHeight()/2f);
+                float unit=getResources().getDisplayMetrics().density;
+                c.scale(unit,unit);
+                pen.setStyle(android.graphics.Paint.Style.STROKE);
+                pen.setStrokeCap(android.graphics.Paint.Cap.ROUND);
+                pen.setStrokeWidth(1.9f);
+                pen.setColor(isFocused()||isPressed()?Ui.BG:Ui.TEXT);
+                if(index==0){
+                    c.drawCircle(-2,-2,7,pen);c.drawLine(3,3,9,9,pen);
+                }else if(index==1){
+                    c.drawCircle(0,0,9,pen);
+                    pen.setStyle(android.graphics.Paint.Style.FILL);
+                    pen.setColor(0xffed5353);c.drawCircle(0,0,5,pen);
+                }else{
+                    c.drawCircle(0,0,3,pen);c.drawCircle(0,0,7.5f,pen);
+                    pen.setStrokeWidth(3);
+                    for(int i=0;i<8;i++){c.drawLine(0,8,0,9.5f,pen);c.rotate(45);}
+                }
+            }
+        };
+    }
     private boolean opened;
     private final int width;
 
@@ -27,16 +54,28 @@ final class SideMenu extends FrameLayout {
         drawer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
             new int[]{0xff1c1c1c,0xff101010,0xff050505}));
         drawer.setVerticalScrollBarEnabled(false);
-        width=Math.min(dp(264),getResources().getDisplayMetrics().widthPixels*4/5);
+        width=Math.min(dp(308),getResources().getDisplayMetrics().widthPixels*4/5);
         shade.addView(drawer,new LayoutParams(width,-1));
         LinearLayout stack=a.vertical();
         stack.setPadding(dp(18),dp(32),dp(18),dp(24));
         drawer.addView(stack);
         TextView heading=a.text("BIBLIOTHEK",12,Ui.ACCENT,true);
-        heading.setLetterSpacing(.18f);heading.setPadding(dp(16),0,0,dp(22));
-        stack.addView(heading);
+        LinearLayout header=a.horizontal();
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        heading.setLetterSpacing(.1f);heading.setPadding(dp(6),0,0,0);
+        header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        String[] actions={"Suche","Aufnahmen","Einstellungen"};
+        for(int i=0;i<actions.length;i++){
+            String name=actions[i];
+            View v=tools[i]=icon(a,i);
+            v.setContentDescription(name);v.setTooltipText(name);v.setTag("nav:"+name);
+            v.setFocusable(true);v.setBackground(Ui.pill(a,0,22));
+            v.setOnClickListener(clicked->activate(name,choose));
+            header.addView(v,dp(44),dp(44));
+        }
+        a.add(stack,header,-1,-2,16);
         View selected=null;
-        String[] names={"Start","Live-TV","Filme","Serien","Favoriten","Suche","Weiter ansehen","Aufnahmen","Profile","Mehr"};
+        String[] names={"Aktuelles","Live-TV","Filme","Serien","Favoriten"};
         for(String name:names){
             boolean here=current.equals(name);
             TextView t=a.text(name.equals("Live-TV")?"Live TV":name,16,Ui.TEXT,true);
@@ -45,14 +84,16 @@ final class SideMenu extends FrameLayout {
             t.setPadding(dp(16),0,dp(12),0);
             t.setGravity(Gravity.CENTER_VERTICAL);t.setFocusable(true);
             t.setTag("nav:"+name);
-            t.setOnClickListener(v->{
-                if(close())postDelayed(()->{if(isAttachedToWindow() && !opened)choose.accept(name);},155);
-            });
+            t.setOnClickListener(v->activate(name,choose));
             a.add(stack,t,-1,48,5);
             if(here)selected=t;
         }
-        active=selected==null?stack.getChildAt(1):selected;
+        first=stack.getChildAt(1);
+        active=current.equals("Suche")?tools[0]:selected==null?first:selected;
         shade.setVisibility(GONE);
+    }
+    private void activate(String name,Consumer<String> choose){
+        if(close())postDelayed(()->{if(isAttachedToWindow() && !opened)choose.accept(name);},155);
     }
     private int dp(int v){return Math.round(v*getResources().getDisplayMetrics().density);}
     void open(){
@@ -79,6 +120,15 @@ final class SideMenu extends FrameLayout {
     @Override public boolean dispatchKeyEvent(KeyEvent event){
         if(event.getAction()==KeyEvent.ACTION_DOWN && !stage.inFullscreen()){
             int key=event.getKeyCode();
+            if(opened){
+                View current=findFocus();
+                if(current==first && key==KeyEvent.KEYCODE_DPAD_UP)return tools[0].requestFocus();
+                for(int i=0;i<tools.length;i++)if(current==tools[i]){
+                    if(key==KeyEvent.KEYCODE_DPAD_DOWN)return first.requestFocus();
+                    if(key==KeyEvent.KEYCODE_DPAD_RIGHT && i<2)return tools[i+1].requestFocus();
+                    if(key==KeyEvent.KEYCODE_DPAD_LEFT && i>0)return tools[i-1].requestFocus();
+                }
+            }
             if(opened && key==KeyEvent.KEYCODE_DPAD_RIGHT)return close();
             if(key==KeyEvent.KEYCODE_MENU){if(!close())open();return true;}
             if(key==KeyEvent.KEYCODE_DPAD_LEFT){

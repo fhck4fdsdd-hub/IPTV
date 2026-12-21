@@ -1,3 +1,8 @@
+# NightWave IPTV 0.15.0
+
+- Fünf Bibliotheksbereiche mit separaten Symbolen für Suche, Aufnahmen und Einstellungen. VPN-Anzeige entfernt.
+- „Sport heute“ auf „Aktuelles“ mit EPG-Zeiten, Senderwahl für laufende Übertragungen und Aufnahmeplanung.
+
 # NightWave IPTV 0.14.0
 
 - Beschriftete Folgenwahl im Player und auffälligere Einblendung am Folgenende.

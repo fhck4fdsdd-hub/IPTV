@@ -43,7 +43,7 @@ final class Guide {
     static Guide parse(InputStream input,long now)throws Exception{
         Guide result=new Guide();result.clock=now;
         XmlPullParser x=Xml.newPullParser();x.setInput(input,null);
-        String channel="",id="",title="",desc="";
+        String channel="",id="",title="",desc="",category="";
         long start=0,end=0;
         int event,records=0;
         while((event=x.next())!=XmlPullParser.END_DOCUMENT){
@@ -54,7 +54,7 @@ final class Guide {
                     if(!id.isEmpty() && !title.isEmpty()){
                         List<Content.Program> entries=result.data.computeIfAbsent(id,k->new ArrayList<>());
                         if(entries.size()<60){
-                            entries.add(new Content.Program(title,start,end,desc));
+                            entries.add(new Content.Program(title,start,end,desc,category));
                             if(++records>=75000)break;
                         }
                     }
@@ -68,13 +68,16 @@ final class Guide {
                     if(!channel.isEmpty())result.aliases.putIfAbsent(name(x.nextText()),channel);
                     break;
                 case "programme":
-                    title="";desc="";
+                    title="";desc="";category="";
                     start=Provider.xmlTimestamp(Content.clean(x.getAttributeValue(null,"start")));
                     end=Provider.xmlTimestamp(Content.clean(x.getAttributeValue(null,"stop")));
                     id=start>0 && start<now+86400000L && end>now && end>start?key(x.getAttributeValue(null,"channel")):"";
                     break;
                 case "title":
                     if(!id.isEmpty() && title.isEmpty())title=x.nextText();
+                    break;
+                case "category":
+                    if(!id.isEmpty() && category.length()<160)category+=" "+x.nextText();
                     break;
                 case "desc":
                     if(!id.isEmpty()){
