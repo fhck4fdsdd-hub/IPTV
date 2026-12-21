@@ -1,3 +1,9 @@
+# NightWave IPTV 0.10.0
+
+- Live-TV mit einem Kategorien-Button rechts, Sortierung im Dialog und farbigem Dark Mode mit animierten Übergängen.
+- Aktuelle und nächste Sendung pro Sender, Programmauswahl mit Xtream und XMLTV sowie eigene XMLTV-Quelle.
+- Sofortaufnahme und Timer mit Konfliktprüfung, lokaler Wiedergabe und Löschfunktion.
+
 # NightWave IPTV 0.9.0
 
 - Beim Start zeichnet sich das NightWave-Logo auf dunklem Hintergrund. Bei längeren Importen erscheint nach vier Sekunden „Abbrechen“.

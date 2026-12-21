@@ -146,103 +146,86 @@ final class Provider {
         try { String t=new String(android.util.Base64.decode(s,android.util.Base64.DEFAULT),StandardCharsets.UTF_8);
             return t.indexOf('\uFFFD')>=0?s:t; } catch(Exception e) { return s; }
     }
-    // Share a recent XMLTV download between channel switches. Under memory
-    // pressure the VM can reclaim it without waiting for the next tune.
-    private java.lang.ref.SoftReference<byte[]> guideData=new java.lang.ref.SoftReference<>(null);
-    private String guideUrl="";
-    private long guideTime;
-    private synchronized byte[] xmlGuide(String url) throws IOException {
-        if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
-        byte[] cached=guideData.get();
-        if(cached!=null && url.equals(guideUrl) && android.os.SystemClock.elapsedRealtime()-guideTime<300000)return cached;
-        byte[] data=Network.bytes(url,32*1024*1024);
-        guideData=new java.lang.ref.SoftReference<>(data);
-        guideUrl=url;
-        guideTime=android.os.SystemClock.elapsedRealtime();
-        return data;
-    }
     private Guide index;
     private String indexedUrl="";
-    private long indexTime;
-    private final Map<String,String> shortTitles=new HashMap<>();
+    private long indexTime,failedUntil;
+    private final Map<String,List<Content.Program>> schedules=new LinkedHashMap<>();
+    private long cacheTime;
     private static long epgTime(JSONObject e,String field,String fallback){
         long t=Content.timestamp(e.optString(field));
         if(t>0)return t*1000;
         try{return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).parse(e.optString(fallback)).getTime();}
         catch(Exception ignored){return 0;}
     }
-    synchronized String currentTitle(Content item,String url)throws Exception{
-        long now=System.currentTimeMillis();
-        if(now-indexTime>=60000 || !indexedUrl.equals(url)){
-            indexTime=now;indexedUrl=url;index=null;shortTitles.clear();
-        }
-        if(type!=Type.XTREAM){
-            if(url.isEmpty())return "";
-            if(index==null){
-                try(InputStream input=Network.unzipIfNeeded(xmlGuide(url))){
-                    index=Guide.parse(input,now);
-                }
-            }
-            return index.lookup(item);
-        }
-        if(shortTitles.containsKey(item.id))return shortTitles.get(item.id);
-        String title="";
-        JSONArray entries=shortGuide(item);
+    String currentTitle(Content item,String url)throws Exception{
+        return Guide.summary(programs(item,url),System.currentTimeMillis());
+    }
+    static List<Content.Program> xtreamPrograms(JSONArray entries,long now){
+        List<Content.Program> list=new ArrayList<>();
         for(int i=0;i<entries.length();i++){
             JSONObject e=entries.optJSONObject(i);if(e==null)continue;
             long from=epgTime(e,"start_timestamp","start"),to=epgTime(e,"stop_timestamp","end");
             if(to==0)to=epgTime(e,"end_timestamp","stop");
-            if(e.optInt("now_playing")==1 || from>0 && from<=now && now<to){
-                title=Guide.label(from,to,decode(str(e,"title")));break;
-            }
-            if(i==0 && (from==0 || to==0))title="Programm  ·  "+decode(str(e,"title"));
-            if(title.isEmpty() && from>now)title="Danach  ·  "+Guide.label(from,to,decode(str(e,"title")));
+            if(to<=from && i+1<entries.length() && entries.optJSONObject(i+1)!=null)
+                to=epgTime(entries.optJSONObject(i+1),"start_timestamp","start");
+            if(to>0 && to<=now)continue;
+            String title=decode(str(e,"title"));
+            if(!title.isEmpty())list.add(new Content.Program(title,from,to,decode(str(e,"description"))));
         }
-        shortTitles.put(item.id,title);
-        return title;
+        list.sort(Comparator.comparingLong(p->p.start));
+        return list;
     }
-    private JSONArray shortGuide(Content item)throws Exception{
-        JSONObject r=new JSONObject(Network.text(api("get_short_epg&stream_id="+Network.encode(item.id)+"&limit=8"),4*1024*1024));
-        JSONArray a=r.optJSONArray("epg_listings");return a==null?new JSONArray():a;
-    }
-    List<Content.Program> programs(Content item, String epgUrl) throws Exception {
-        List<Content.Program> p=new ArrayList<>();
-        if(type==Type.XTREAM) {
-            JSONArray a=shortGuide(item);
-            for(int i=0;i<a.length();i++) {
-                JSONObject e=a.optJSONObject(i); if(e==null) continue;
-                p.add(new Content.Program(decode(str(e,"title")),str(e,"start")+" - "+str(e,"end"),decode(str(e,"description"))));
-            }
-            return p;
+    private List<Content.Program> shortGuide(Content item,long now)throws Exception{
+        synchronized(schedules){
+            if(now-cacheTime>300000){schedules.clear();cacheTime=now;}
+            if(schedules.containsKey(item.id))return schedules.get(item.id);
         }
-        if(epgUrl.isEmpty()||item.epgId.isEmpty()) return p;
-        byte[] b=xmlGuide(epgUrl);
-        try(InputStream in=Network.unzipIfNeeded(b)) {
-            XmlPullParser x=Xml.newPullParser(); x.setInput(in,"UTF-8");
-            String title="",description="",start="",stop=""; boolean wanted=false;
-            long now=System.currentTimeMillis();
-            int event;
-            while((event=x.next())!=XmlPullParser.END_DOCUMENT && p.size()<12) {
-                if(Thread.currentThread().isInterrupted())break;
-                if(event==XmlPullParser.START_TAG) {
-                    if("programme".equals(x.getName())) {
-                        wanted=item.epgId.equals(x.getAttributeValue(null,"channel"));
-                        start=Content.clean(x.getAttributeValue(null,"start")); stop=Content.clean(x.getAttributeValue(null,"stop"));
-                        title=""; description="";
-                        if(wanted && (xmlTimestamp(stop)<=now))wanted=false;
-                    } else if(wanted&&"title".equals(x.getName())) title=x.nextText();
-                    else if(wanted&&"desc".equals(x.getName())) description=x.nextText();
-                } else if(event==XmlPullParser.END_TAG && "programme".equals(x.getName())) {
-                    if(wanted) p.add(new Content.Program(title,localTime(start)+" – "+localTime(stop),description));
-                    wanted=false;
-                }
-            }
+        String endpoint=api("get_short_epg&stream_id="+Network.encode(item.id)+"&limit=24");
+        JSONObject response=new JSONObject(Network.text(endpoint,4*1024*1024));
+        JSONArray data=response.optJSONArray("epg_listings");
+        List<Content.Program> entries=data==null?Collections.emptyList():xtreamPrograms(data,now);
+        synchronized(schedules){
+            if(schedules.size()>=128)schedules.remove(schedules.keySet().iterator().next());
+            schedules.put(item.id,entries);
         }
-        return p;
+        return entries;
     }
-    static long xmlTimestamp(String s) {
-        try {return new SimpleDateFormat("yyyyMMddHHmmss Z",Locale.US).parse(s).getTime();}
-        catch(Exception e) {try{return new SimpleDateFormat("yyyyMMddHHmmss",Locale.US).parse(s).getTime();}catch(Exception ignored){return 0;}}
+    private synchronized Guide xml(String url,long now)throws Exception{
+        if(url.equals(indexedUrl)){
+            if(index!=null && now-indexTime<1800000)return index;
+            if(now<failedUntil)throw new IOException("EPG nicht erreichbar");
+        }
+        indexedUrl=url;index=null;
+        try(InputStream input=Network.catalog(Network.open(url))){
+            index=Guide.parse(input,now);indexTime=now;failedUntil=0;return index;
+        }catch(Exception e){
+            if(!Thread.currentThread().isInterrupted())failedUntil=now+60000;
+            throw e;
+        }
     }
-    static String localTime(String s) { long t=xmlTimestamp(s); return t==0?s:new SimpleDateFormat("dd.MM. HH:mm",Locale.GERMANY).format(new Date(t)); }
+    List<Content.Program> programs(Content item,String url)throws Exception{
+        long now=System.currentTimeMillis();
+        if(type==Type.XTREAM && url.isEmpty()){
+            try{
+                List<Content.Program> result=shortGuide(item,now);
+                if(!result.isEmpty())return result;
+            }catch(IOException|JSONException ignored){}
+            if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+            url=base()+"/xmltv.php?username="+Network.encode(username)+"&password="+Network.encode(password);
+        }
+        return url.isEmpty()?Collections.emptyList():xml(url,now).list(item);
+    }
+    static long xmlTimestamp(String s){
+        if(s.isEmpty())return 0;
+        try{
+            String date=s.trim();
+            int split=date.indexOf(' ');
+            String digits=split<0?date:date.substring(0,split);
+            String zone=split<0?"+0000":date.substring(split+1).trim().replace(":","");
+            if(digits.length()==12)digits+="00";
+            return java.time.OffsetDateTime.parse(digits+" "+zone,XML_DATE).toInstant().toEpochMilli();
+        }catch(Exception ignored){return 0;}
+    }
+    private static final java.time.format.DateTimeFormatter XML_DATE=
+        java.time.format.DateTimeFormatter.ofPattern("uuuuMMddHHmmss XX",Locale.ROOT);
 }

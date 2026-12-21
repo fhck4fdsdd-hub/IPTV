@@ -11,9 +11,9 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.Interpolator;
 // Central design tokens and focus effects for the TV interface (dark theme, D-pad focus).
 final class Ui {
-    static final int BG=0xff0b0c10, SURFACE=0xff16181e, SURFACE2=0xff1f2229, SURFACE3=0xff2b2f38, LOGO_TILE=0xff2c3038;
-    static final int TEXT=0xfff4f5f7, TEXT2=0xffc8cbd1, MUTED=0xff8b9099, SUBTLE=0xff5f646d;
-    static final int ACCENT=0xff42e8d0, ON_ACCENT=0xff06201c, FOCUS_FILL=0xfff4f5f7, BADGE=0xd9101216;
+    static final int BG=0xff090e1e, SURFACE=0xff151f36, SURFACE2=0xff253253, SURFACE3=0xff343666, LOGO_TILE=0xff273755;
+    static final int TEXT=0xfff4f5f7, TEXT2=0xffc8cbd1, MUTED=0xffa4b4cd, SUBTLE=0xff5f646d;
+    static final int ACCENT=0xff53edd1, ON_ACCENT=0xff06201c, FOCUS_FILL=0xfff4f5f7, BADGE=0xd9101216;
     static final int ANIM_MS=180;
     private static final Interpolator EASE=new DecelerateInterpolator(1.5f);
     private Ui(){}
@@ -36,10 +36,14 @@ final class Ui {
         return s;
     }
     // Buttons/pills: focused = light fill, selected = raised surface.
+    private static Drawable highlight(Context c,float radius){
+        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xff8ff5e7,0xffc7cbff});
+        g.setCornerRadius(dp(c,radius));return g;
+    }
     static StateListDrawable pill(Context c,int fill,float radius){
         StateListDrawable s=new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_focused},round(c,FOCUS_FILL,radius));
-        s.addState(new int[]{android.R.attr.state_pressed},round(c,FOCUS_FILL,radius));
+        s.addState(new int[]{android.R.attr.state_focused},highlight(c,radius));
+        s.addState(new int[]{android.R.attr.state_pressed},highlight(c,radius));
         s.addState(new int[]{android.R.attr.state_selected},round(c,SURFACE3,radius));
         s.addState(new int[]{},round(c,fill,radius));
         return s;

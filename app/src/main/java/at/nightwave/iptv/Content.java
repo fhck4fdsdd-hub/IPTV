@@ -50,7 +50,11 @@ final class Content {
         final List<Content> episodes=new ArrayList<>();
     }
     static final class Program {
-        String title, time, description;
-        Program(String title, String time, String description) { this.title=title; this.time=time; this.description=description; }
+        final String title,description;
+        final long start,end;
+        Program(String title,long start,long end,String description){
+            this.title=clean(title);this.start=start;this.end=end;this.description=clean(description);
+        }
+        boolean current(long now){return start<=now && now<end;}
     }
 }

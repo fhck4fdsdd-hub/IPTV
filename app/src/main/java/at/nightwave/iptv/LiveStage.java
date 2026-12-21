@@ -33,7 +33,7 @@ final class LiveStage extends FrameLayout {
         root.addView(split,new LinearLayout.LayoutParams(-1,0,1));
         panel=a.vertical();
         panel.setVisibility(GONE);
-        panel.setBackground(Ui.stroke(a,Ui.SURFACE,14,1,0xff304453));
+        panel.setBackground(Ui.stroke(a,Ui.SURFACE,14,1,0xff53518a));
         panel.setPadding(dp(3),dp(3),dp(3),dp(3));
         slot=new View(a){
             @Override protected void onMeasure(int w,int h){
@@ -117,6 +117,7 @@ final class LiveStage extends FrameLayout {
         host.hideKeyboard();
         selected=row;
         panel.setVisibility(VISIBLE);
+        panel.setAlpha(0f);panel.animate().alpha(1f).setDuration(220).start();
         List<Content> queue=new ArrayList<>(channels.keySet());
         session=new Playback(host,queue,queue.indexOf(item),"",this::toggle);
         session.onChannelChanged=this::metadata;

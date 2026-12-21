@@ -23,21 +23,28 @@ final class Store {
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build());
         return kg.generateKey();
     }
-    void saveProvider(Provider provider,boolean reset) throws Exception {
+    String seal(String value) throws Exception {
         Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,key());
-        byte[] data=c.doFinal(provider.json().toString().getBytes(StandardCharsets.UTF_8));
+        byte[] data=c.doFinal(value.getBytes(StandardCharsets.UTF_8));
         String iv=Base64.encodeToString(c.getIV(),Base64.NO_WRAP);
         String enc=Base64.encodeToString(data,Base64.NO_WRAP);
+        return iv+":"+enc;
+    }
+    String unseal(String value)throws Exception{
+        String[] parts=value.split(":");
+        Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.DEFAULT)));
+        return new String(cipher.doFinal(Base64.decode(parts[1],Base64.DEFAULT)),StandardCharsets.UTF_8);
+    }
+    void saveProvider(Provider provider,boolean reset) throws Exception {
+        String sealed=seal(provider.json().toString());
         SharedPreferences.Editor editor=p.edit();
         if(reset) editor.clear();
-        if(!editor.putString("provider",iv+":"+enc).commit()) throw new IllegalStateException("Zugang konnte nicht gespeichert werden.");
+        if(!editor.putString("provider",sealed).commit()) throw new IllegalStateException("Zugang konnte nicht gespeichert werden.");
     }
     Provider provider() {
         try {
-            String[] parts=p.getString("provider","").split(":"); if(parts.length!=2) return null;
-            Cipher c=Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(parts[0],Base64.DEFAULT)));
-            return Provider.from(new JSONObject(new String(c.doFinal(Base64.decode(parts[1],Base64.DEFAULT)),StandardCharsets.UTF_8)));
+            return Provider.from(new JSONObject(unseal(p.getString("provider",""))));
         } catch(Exception e) { return null; }
     }
     void clearProvider() { p.edit().clear().apply(); }

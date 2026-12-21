@@ -25,7 +25,7 @@ final class SideMenu extends FrameLayout {
         drawer=new ScrollView(a);
         drawer.setClickable(true);
         drawer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xff142735,0xff0a121e,0xff09101a}));
+            new int[]{0xff183c50,0xff131c35,0xff281c44}));
         drawer.setVerticalScrollBarEnabled(false);
         width=Math.min(dp(264),getResources().getDisplayMetrics().widthPixels*4/5);
         shade.addView(drawer,new LayoutParams(width,-1));
@@ -36,7 +36,7 @@ final class SideMenu extends FrameLayout {
         heading.setLetterSpacing(.18f);heading.setPadding(dp(16),0,0,dp(22));
         stack.addView(heading);
         View selected=null;
-        String[] names={"Start","Live-TV","Filme","Serien","Favoriten","Suche","Weiter ansehen","Mehr"};
+        String[] names={"Start","Live-TV","Filme","Serien","Favoriten","Suche","Weiter ansehen","Aufnahmen","Mehr"};
         for(String name:names){
             boolean here=current.equals(name);
             TextView t=a.text(name.equals("Live-TV")?"Live TV":name,16,Ui.TEXT,true);

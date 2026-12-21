@@ -242,4 +242,51 @@ public class PlaybackTest {
             assertEquals(2,stage.getChildCount());
         }
     }
+    @Test public void guideMatchesQualitySuffixAndTimeZone()throws Exception{
+        String xml="<tv><channel id='demo'><display-name>News</display-name></channel>"+
+            "<programme channel='demo' start='20250101110000 +0100' stop='20250101120000 +0100'><title>Now</title></programme>"+
+            "<programme channel='demo' start='20250101110000 +0000' stop='20250101120000 +0000'><title>Next</title></programme></tv>";
+        long now=Provider.xmlTimestamp("20250101103000 +0000");
+        Guide g=Guide.parse(new java.io.ByteArrayInputStream(xml.getBytes("UTF-8")),now);
+        String label=g.lookup(live("DE: News HD"));
+        assertTrue(label.contains("Now\nDanach"));
+        assertTrue(label.endsWith("Next"));
+    }
+    @Test public void xtreamEpochAndBase64()throws Exception{
+        org.json.JSONObject entry=new org.json.JSONObject().put("title","TmV3cw==")
+            .put("start_timestamp","1735725600").put("stop_timestamp",1735729200L);
+        Content.Program p=Provider.xtreamPrograms(new org.json.JSONArray().put(entry),1735725620000L).get(0);
+        assertEquals("News",p.title);
+        assertTrue(p.current(1735725620000L));
+        assertFalse(p.current(1735729200000L));
+    }
+    @Test public void recordingConflictAllowsAdjacentWindows()throws Exception{
+        MainActivity a=controller.get();
+        Recorder.db(a).edit().putString("test",new org.json.JSONObject().put("status",Recorder.PLAN)
+            .put("start",100).put("end",200).toString()).commit();
+        assertTrue(Recorder.overlaps(a,90,101));
+        assertFalse(Recorder.overlaps(a,200,300));
+        Recorder.db(a).edit().remove("test").commit();
+    }
+    @Test public void recordsHlsSegmentsFromLocalServer()throws Exception{
+        byte[] ts=new byte[376];ts[0]=ts[188]=0x47;
+        byte[] playlist="#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:2\na.ts\nb.ts\n#EXT-X-ENDLIST\n".getBytes("UTF-8");
+        java.net.ServerSocket server=new java.net.ServerSocket(0,3,java.net.InetAddress.getByName("127.0.0.1"));
+        Thread serving=new Thread(()->{
+            for(int i=0;i<3;i++)try(java.net.Socket socket=server.accept()){
+                java.io.BufferedReader request=new java.io.BufferedReader(new java.io.InputStreamReader(socket.getInputStream()));
+                byte[] data=request.readLine().contains(".ts ")?ts:playlist;
+                while(!request.readLine().isEmpty()){}
+                java.io.OutputStream out=socket.getOutputStream();
+                out.write(("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "+data.length+"\r\n\r\n").getBytes("US-ASCII"));
+                out.write(data);
+            }catch(java.io.IOException e){return;}
+        });
+        java.io.File file=java.io.File.createTempFile("nightwave",".ts");
+        serving.start();
+        try{
+            new Capture().run("http://127.0.0.1:"+server.getLocalPort()+"/index.m3u8",file);
+            assertEquals(752,file.length());
+        }finally{server.close();serving.join(1000);file.delete();}
+    }
 }
