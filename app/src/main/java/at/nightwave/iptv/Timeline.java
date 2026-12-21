@@ -11,7 +11,7 @@ import java.text.SimpleDateFormat;
 /** A single time window shared by the ruler and all visible channels. */
 final class Timeline {
     static final long HALF=1800000L;
-    private static final int[] TONES={0xff303030,0xff242424,0xff383838,0xff282828,0xff333333,0xff212121};
+    private static final int[] TONES={0xff283532,0xff262627,0xff39312c,0xff29272e,0xff313336,0xff202724};
     private final MainActivity host;
     private final SimpleDateFormat hour=new SimpleDateFormat("HH:mm",Locale.GERMANY);
     private final SimpleDateFormat day=new SimpleDateFormat("EEE dd.MM.",Locale.GERMANY);
@@ -187,7 +187,7 @@ final class Timeline {
             if(!drawn)label(c,entries.isEmpty()?hint:"Keine Sendung in diesem Zeitraum",dp(15),h*.58f,getWidth()-dp(23),13,Ui.MUTED,false);
             float marker=(now-origin)*unit/HALF;
             if(marker>=0 && marker<getWidth()){
-                paint.setColor(0xffffffff);c.drawRect(marker,0,marker+dp(1),h,paint);
+                paint.setColor(0xffffc38e);c.drawRect(marker,0,marker+dp(1),h,paint);
             }
         }
     }

@@ -44,7 +44,8 @@ final class Playback extends FrameLayout {
     Playback(Activity a,List<Content> items,int start,String series,Runnable exit){
         super(a);
         locks=new ChannelLock(a);
-        host=a; store=new Store(a); queue=items; index=start; seriesKey=series; back=exit;
+        host=a; store=new Store(a); queue=items; index=start; seriesKey=series.isEmpty() && items.get(start).kind==Content.Kind.EPISODE?
+            "episode-group:"+items.get(start).group:series; back=exit;
         setBackgroundColor(Color.BLACK);
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -104,8 +105,8 @@ final class Playback extends FrameLayout {
         bar.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
         prev=button("‹",()->switchItem(index-1));
         next=button("›",()->switchItem(index+1));
-        prev.setContentDescription("Vorheriger Inhalt");
-        next.setContentDescription("Nächster Inhalt");
+        prev.setTag("player:previous");next.setTag("player:next");
+        updateNavigation();
         bar.addView(prev);
         LinearLayout.LayoutParams gap=new LinearLayout.LayoutParams(-2,-2);
         gap.setMargins(dp(6),0,dp(6),0);
@@ -115,7 +116,10 @@ final class Playback extends FrameLayout {
         bar.addView(settings);
         chrome.addView(bar,new LayoutParams(-1,-2,Gravity.TOP));
         suggestion=button("",this::acceptSuggestion);
-        suggestion.setBackground(Ui.pill(a,0xe5333333,16));
+        suggestion.setTag("player:suggestion");
+        suggestion.setBackground(Ui.pill(a,Ui.ACCENT,16));
+        suggestion.setTextColor(Ui.ON_ACCENT);
+        suggestion.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         suggestion.setVisibility(GONE);
         LayoutParams corner=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
         corner.setMargins(dp(14),0,dp(22),dp(138));addView(suggestion,corner);
@@ -265,7 +269,7 @@ final class Playback extends FrameLayout {
     void start(long offset,boolean play){
         handler.removeCallbacks(reconnect);handler.removeCallbacks(offer);
         suggestion.setVisibility(GONE);position=offset;resumePlay=play;
-        if(isEpisode())handler.postDelayed(offer,300);
+
         if(player==null){
             player=PlayerPreferences.build(host);
             video.setPlayer(player); controls.setPlayer(player);
@@ -291,6 +295,10 @@ final class Playback extends FrameLayout {
                 @Override public void onEvents(Player source,Player.Events events){
                     if(player!=source)return;
                     update();
+                    if(isEpisode() && (events.contains(Player.EVENT_POSITION_DISCONTINUITY) ||
+                            events.contains(Player.EVENT_TIMELINE_CHANGED))){
+                        handler.removeCallbacks(offer);handler.post(offer);
+                    }
                     if(state==State.ERROR)position=source.getCurrentPosition();
                     if(events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED) && source.getPlaybackState()==Player.STATE_ENDED){
                         saveProgress();
@@ -307,14 +315,14 @@ final class Playback extends FrameLayout {
         title.setText(content.title);
         if(content.kind==Content.Kind.LIVE)programTitle(content.group);
         else subtitle.setText(content.kind==Content.Kind.EPISODE?"SERIE   ·   "+content.group:"FILM   ·   "+content.group);
-        prev.setVisibility(index>0?VISIBLE:GONE);
-        next.setVisibility(index+1<queue.size()?VISIBLE:GONE);
+        updateNavigation();
         marks=new EpisodeMarks();
         player.setMediaItem(MediaItem.fromUri(content.url));
         long resume=offset>=0?offset:store.position(content.key());
         if(content.kind!=Content.Kind.LIVE && resume>0)player.seekTo(resume);
         player.setPlayWhenReady(play);
         player.prepare();
+        if(isEpisode())handler.post(offer);
         update();if(full)reveal();
     }
     void stop(){
@@ -340,7 +348,30 @@ final class Playback extends FrameLayout {
     private final Runnable reconnect=()->{
         if(player!=null && state==State.ERROR)start(item().kind==Content.Kind.LIVE?-1:position,resumePlay);
     };
-    private boolean isEpisode(){return item().kind==Content.Kind.EPISODE && !seriesKey.isEmpty();}
+    private void updateNavigation(){
+        boolean episode=isEpisode();
+        prev.setVisibility(index>0?VISIBLE:GONE);
+        next.setVisibility(index+1<queue.size()?VISIBLE:GONE);
+        boolean compact=getResources().getConfiguration().screenWidthDp<570;
+        prev.setText(episode?(compact?"‹ Zurück":"‹  Vorherige Folge"):"‹");
+        next.setText(episode?"Nächste Folge  ›":"›");
+        if(episode){
+            for(TextView b:new TextView[]{prev,next}){
+                b.setSingleLine();b.setTextSize(compact?13:15);
+                b.setPadding(dp(compact?7:13),dp(8),dp(compact?7:13),dp(8));
+            }
+        }
+        prev.setContentDescription(episode?"Vorherige Folge":"Vorheriger Sender");
+        next.setContentDescription(episode?"Nächste Folge":"Nächster Sender");
+    }
+    private boolean isEpisode(){return item().kind==Content.Kind.EPISODE;}
+    private long runtime(){
+        long duration=player.getDuration();
+        if(duration>0 || !isEpisode())return duration;
+        if(item().providerDurationMs>0)return item().providerDurationMs;
+        long fromText=EpisodeMarks.durationMs(item().duration);
+        return fromText>0?fromText:store.duration(item().key());
+    }
     private long marker(String key){return store.p.getLong(store.key(key,seriesKey),0);}
     private static String time(long millis){
         return String.format(java.util.Locale.GERMANY,"%02d:%02d",millis/60000,millis/1000%60);
@@ -350,7 +381,7 @@ final class Playback extends FrameLayout {
         long at=Math.max(0,position());
         long start=marker("introFrom_"),end=marker("introTo_");
         String from=store.key("introFrom_",seriesKey),to=store.key("introTo_",seriesKey);
-        long duration=player.getDuration(),learned=marker("creditsLeft_");
+        long duration=runtime(),learned=marker("creditsLeft_");
         String creditsKey=store.key("creditsLeft_",seriesKey);
         new AlertDialog.Builder(host).setTitle("Intro und Abspann")
             .setItems(new String[]{"Intro beginnt bei "+time(at),"Intro endet bei "+time(at),"Intro zurücksetzen  ·  "+time(start)+" – "+time(end),
@@ -375,7 +406,12 @@ final class Playback extends FrameLayout {
         return actionAt(pos,duration,from,to,next,0,0);
     }
     static int actionAt(long pos,long duration,long from,long to,boolean next,long credits,long learned){
-        if(pos<0 || duration<=0 || pos>=duration)return 0;
+        if(pos<0)return 0;
+        if(duration<=0){
+            if(next && credits>3000 && pos>=credits-3000)return 2;
+            return pos>=from && pos<to?1:0;
+        }
+        if(pos>=duration)return 0;
         if(next && pos>=EpisodeMarks.offerAt(duration,credits,learned))return 2;
         return pos>=from && pos<to && to<duration?1:0;
     }
@@ -387,7 +423,7 @@ final class Playback extends FrameLayout {
             to=marks.to>0?marks.to:item().openingEndMs;
         }
         long credits=marks.credits>0?marks.credits:item().creditsMs;
-        return actionAt(position(),player.getDuration(),from,to,
+        return actionAt(position(),runtime(),from,to,
             index+1<queue.size() && queue.get(index+1).kind==Content.Kind.EPISODE,credits,marker("creditsLeft_"));
     }
     private void acceptSuggestion(){
@@ -397,7 +433,7 @@ final class Playback extends FrameLayout {
             player.seekTo(manual>0?manual:marks.to>0?marks.to:item().openingEndMs);
         }
         if(action==2){
-            Content old=item();long duration=player.getDuration();
+            Content old=item();long duration=runtime();
             switchItem(index+1);
             if(old!=item())store.progress(old.key(),duration,duration);
         }
@@ -405,6 +441,7 @@ final class Playback extends FrameLayout {
     }
     private final Runnable offer=new Runnable(){
         public void run(){
+            handler.removeCallbacks(this);
             if(player==null || !isEpisode())return;
             int action=actionNow();
             if(action==0)suggestion.setVisibility(GONE);
@@ -454,7 +491,7 @@ final class Playback extends FrameLayout {
     }
     private void saveProgress() {
         if(player==null||queue.isEmpty()||queue.get(index).kind==Content.Kind.LIVE)return;
-        long duration=player.getDuration(),position=player.getCurrentPosition();
+        long duration=runtime(),position=player.getCurrentPosition();
         if(duration>0&&duration!=C.TIME_UNSET){store.progress(queue.get(index).key(),position,duration);if(!seriesKey.isEmpty()&&position>3000&&position<duration-10000){
             store.seriesProgress(seriesKey,true);store.lastEpisode(seriesKey,item().key());
         }}

@@ -10,7 +10,7 @@ final class Content {
     final String id, title, group, image, url, epgId, description;
     final String year, rating, duration;
     final long added;
-    long creditsMs,openingMs,openingEndMs;
+    long creditsMs,openingMs,openingEndMs,providerDurationMs;
     final double score;
     static long timestamp(String value){
         try{

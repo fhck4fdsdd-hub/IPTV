@@ -13,7 +13,7 @@ import android.view.animation.Interpolator;
 final class Ui {
     static final int BG=0xff000000, SURFACE=0xff151515, SURFACE2=0xff242424, SURFACE3=0xff383838, LOGO_TILE=0xff292929;
     static final int TEXT=0xfffafafa, TEXT2=0xffd5d5d5, MUTED=0xffadadad, SUBTLE=0xff727272;
-    static final int ACCENT=0xfff2f2f2, ON_ACCENT=0xff101010, FOCUS_FILL=0xfffafafa, BADGE=0xd9121212;
+    static final int ACCENT=0xff91dfca, ON_ACCENT=0xff101010, FOCUS_FILL=0xfffafafa, BADGE=0xd9121212;
     static final int ANIM_MS=180;
     private static final Interpolator EASE=new DecelerateInterpolator(1.5f);
     private Ui(){}
@@ -37,12 +37,12 @@ final class Ui {
     }
     // Buttons/pills: focused = light fill, selected = raised surface.
     private static Drawable highlight(Context c,float radius){
-        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xffffffff,0xffd7d7d7});
+        GradientDrawable g=new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xffffffff,0xffc7e9e1});
         g.setCornerRadius(dp(c,radius));return g;
     }
     static StateListDrawable pill(Context c,int fill,float radius){
         StateListDrawable s=new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_focused},fill==ACCENT?stroke(c,0xffaaaaaa,radius,2,0xffffffff):highlight(c,radius));
+        s.addState(new int[]{android.R.attr.state_focused},fill==ACCENT?stroke(c,0xffc1f6e8,radius,2,0xffffffff):highlight(c,radius));
         s.addState(new int[]{android.R.attr.state_pressed},highlight(c,radius));
         s.addState(new int[]{android.R.attr.state_selected},round(c,SURFACE3,radius));
         s.addState(new int[]{},round(c,fill,radius));

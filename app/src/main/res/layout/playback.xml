@@ -15,7 +15,7 @@
             android:id="@+id/controls"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            app:played_color="#EEEEEE"
+            app:played_color="#91DFCA"
             app:scrubber_color="#FFFFFF"
             app:buffered_color="#88CCCCCC"
             app:unplayed_color="#46AAAAAA"

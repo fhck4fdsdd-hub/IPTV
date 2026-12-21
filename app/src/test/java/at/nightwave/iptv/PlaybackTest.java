@@ -446,4 +446,35 @@ public class PlaybackTest {
         android.graphics.drawable.AdaptiveIconDrawable adaptive=(android.graphics.drawable.AdaptiveIconDrawable)icon;
         assertNotNull(adaptive.getBackground());assertNotNull(adaptive.getForeground());
     }
+    @Test public void nextEpisodeWorksWithProviderTimeAndNoSeriesId()throws Exception{
+        MainActivity a=controller.get();
+        Content firstEpisode=new Content(Content.Kind.EPISODE,"ep1","One","Series","","http://127.0.0.1:1/a.mp4","","","","","",1,1);
+        Content secondEpisode=new Content(Content.Kind.EPISODE,"ep2","Two","Series","","http://127.0.0.1:1/b.mp4","","","","","",1,2);
+        EpisodeMarks.read(firstEpisode,new org.json.JSONObject().put("duration_secs","1800"));
+        Playback playback=new Playback(a,java.util.Arrays.asList(firstEpisode,secondEpisode),0,"",()->{});
+        a.setContentView(playback);
+        try{
+            playback.fullscreen(true);playback.start(1740000,false);
+            TextView next=playback.findViewWithTag("player:next");
+            assertTrue(next.getText().toString().contains("Nächste Folge"));
+            advance(1);
+            TextView prompt=playback.findViewWithTag("player:suggestion");
+            assertEquals(View.VISIBLE,prompt.getVisibility());
+            assertTrue(prompt.performClick());
+            assertSame(secondEpisode,playback.item());
+            assertEquals(View.GONE,next.getVisibility());
+            TextView previous=playback.findViewWithTag("player:previous");
+            assertEquals("Vorherige Folge",previous.getContentDescription());
+        }finally{playback.stop();}
+    }
+    @Test public void episodeFallbacksHandleMissingDurationAndLateCredits()throws Exception{
+        assertEquals(2,Playback.actionAt(1100000,-1,0,0,true,1101000,0));
+        assertEquals(0,Playback.actionAt(1100000,-1,0,0,false,1101000,0));
+        assertEquals(1770000,EpisodeMarks.offerAt(1800000,1799000,0));
+        assertEquals(0,EpisodeMarks.durationMs("unknown"));
+        assertEquals(2640000,EpisodeMarks.durationMs("00:44:00"));
+        String m3u="#EXTM3U\n#EXTINF:2640.5,Show S01E01\nhttps://example.invalid/series/1.mp4\n";
+        Content entry=M3uParser.parse(new java.io.StringReader(m3u),"").items.get(0);
+        assertEquals(2640000,EpisodeMarks.durationMs(entry.duration));
+    }
 }

@@ -1,4 +1,4 @@
-# NightWave IPTV · Version 0.13.0
+# NightWave IPTV · Version 0.14.0
 
 Nach der Einrichtung wählst du beim App-Start dein lokales Profil. Das Hauptprofil übernimmt die bisherigen Favoriten und Wiedergabestände. Unter „Profile“ lassen sich weitere Profile anlegen, auswählen und umbenennen. Anbieter, PIN-Schutz, Aufnahmen und Geräteeinstellungen bleiben gemeinsam.
 
@@ -6,7 +6,7 @@ Mit offener Live-Vorschau wechseln ↑ und ↓ nach einer kurzen Pause automatis
 
 Unter dem Zahnrad → „Intro und Abspann festlegen“ kannst du die aktuelle Position als Intro-Anfang oder -Ende markieren. Die App merkt sich außerdem auf Wunsch die Restzeit ab Abspannbeginn für weitere Folgen dieser Serie im jeweiligen Profil.
 
-Bei bekannter Dauer und vorhandener Folge erscheint „Nächste Folge“ drei Sekunden vor einer gültigen Abspannmarke im letzten Viertel. Die App verwendet benannte ID3-Kapitel oder optionale Anbieterfelder, danach die selbst markierte Restzeit. Ohne Marken schätzt sie den Zeitpunkt anhand der letzten fünf Prozent der Laufzeit, mindestens zehn und höchstens 90 Sekunden. Die Schätzung analysiert das Bild nicht und löst keinen vorzeitigen Folgenwechsel aus.
+Bei vorhandener Folge kannst du im eingeblendeten Player oben direkt „Nächste Folge“ wählen. Für die zusätzliche Einblendung gegen Ende verwendet die App benannte ID3-Kapitel, optionale Anbieterfelder oder die selbst markierte Restzeit. Bei sehr späten Marken erscheint der Hinweis bei üblichen Folgenlängen spätestens 30 Sekunden vor Schluss. Ohne Marken schätzt die App den Zeitpunkt anhand der Laufzeit. Fehlt die Player-Laufzeit, prüft sie Xtream-, M3U- und gespeicherte Zeitangaben. Fehlen auch diese, kann nur eine explizite Abspannmarke den Hinweis auslösen. Der Hinweis wechselt die Folge erst auf Tastendruck.
 
 „Mehr“ zeigt den von Android gemeldeten VPN-Status und öffnet die Systemkonfiguration, sofern das Gerät dies unterstützt. NightWave stellt keinen eigenen VPN-Dienst bereit.
 

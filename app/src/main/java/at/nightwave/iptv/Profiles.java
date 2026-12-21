@@ -69,7 +69,7 @@ final class Profiles {
         int inset=hostSize(wide?48:18);
         stack.setPadding(inset,hostSize(28),hostSize(12),hostSize(28));
         scroll.addView(stack);
-        TextView brand=host.text("NIGHTWAVE",wide?26:21,Ui.TEXT,true);
+        TextView brand=host.text("NIGHTWAVE",wide?26:21,Ui.ACCENT,true);
         brand.setLetterSpacing(.15f);
         host.add(stack,brand,-2,-2,4);
         host.add(stack,host.text("Profil wählen",17,Ui.TEXT2,false),-2,-2,18);
@@ -102,7 +102,7 @@ final class Profiles {
             row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
             tile.setForeground(Ui.stroke(host,0,12,1,0xff555555));
             row.setOnFocusChangeListener((v,focus)->{
-                tile.setForeground(Ui.stroke(host,0,12,focus?3:1,focus?Ui.TEXT:0xff555555));
+                tile.setForeground(Ui.stroke(host,0,12,focus?3:1,focus?Ui.ACCENT:0xff555555));
                 name.setTextColor(focus?Ui.TEXT:Ui.MUTED);
                 name.animate().translationX(focus?hostSize(9):0).setDuration(180).start();
                 Ui.animateFocus(tile,focus,1.10f,hostSize(4));

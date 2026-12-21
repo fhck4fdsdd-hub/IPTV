@@ -16,6 +16,8 @@ final class EpisodeMarks {
     }
     static void read(Content item,JSONObject info){
         if(info==null)return;
+        long runtime=at(info,"duration_secs");
+        if(runtime>0)item.providerDurationMs=runtime;
         long credits=at(info,"credits_start");
         if(credits==0)credits=at(info,"outro_start");
         if(credits>0)item.creditsMs=credits;
@@ -42,11 +44,18 @@ final class EpisodeMarks {
             }
         }
     }
+    static long durationMs(String value){
+        if(value==null || !value.matches("[0-9]{1,3}:[0-5][0-9](:[0-5][0-9])?"))return 0;
+        long seconds=0;
+        for(String part:value.split(":"))seconds=seconds*60+Long.parseLong(part);
+        return seconds<86400?seconds*1000:0;
+    }
     static long offerAt(long duration,long credits,long learned){
         if(duration<=0)return Long.MAX_VALUE;
         long earliest=duration-duration/4;
-        if(credits>=earliest && credits<duration)return Math.max(earliest,credits-3000);
-        if(learned>0 && learned<=duration/4)return Math.max(earliest,duration-learned-3000);
-        return duration-Math.min(90000,Math.max(10000,duration/20));
+        long latest=duration-Math.min(30000,duration/5);
+        if(credits>=earliest && credits<duration)return Math.min(latest,Math.max(earliest,credits-3000));
+        if(learned>0 && learned<=duration/4)return Math.min(latest,Math.max(earliest,duration-learned-3000));
+        return Math.max(earliest,Math.min(latest,duration-Math.min(90000,Math.max(10000,duration/20))));
     }
 }

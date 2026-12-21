@@ -59,7 +59,7 @@ final class M3uParser {
     static Content.Catalog parse(Reader reader, String base,int maxEntries) throws IOException {
         Content.Catalog c=new Content.Catalog();
         Lines br=new Lines(reader);
-        String line, title=null, groupOverride="";
+        String line, title=null, groupOverride="",runtime="";
         Map<String,String> a=Collections.emptyMap();
         Set<String> seen=new HashSet<>();
         Map<String,String> groups=new HashMap<>();
@@ -75,6 +75,9 @@ final class M3uParser {
                 int comma=titleComma(line);
                 String meta=comma>=0?line.substring(0,comma):line;
                 a=attrs(meta);
+                int end=8;
+                while(end<meta.length() && !Character.isWhitespace(meta.charAt(end)))end++;
+                runtime=meta.substring(8,end);
                 title=comma>=0?line.substring(comma+1).trim():a.getOrDefault("tvg-name","");
                 if(title.isEmpty()) title=a.getOrDefault("tvg-name","Ohne Titel");
                 groupOverride="";
@@ -98,7 +101,12 @@ final class M3uParser {
                         c.warnings.add("Speichergrenze des Geräts erreicht. "+c.items.size()+" Einträge geladen; die Liste ist nicht vollständig.");
                         break;
                     }
-                    c.items.add(new Content(kind,id,title,group,logo,url,a.getOrDefault("tvg-id",""),"", "",a.getOrDefault("rating",""),"",s,n,Content.timestamp(a.get("added"))));
+                    String length="";
+                    if(kind==Content.Kind.EPISODE && runtime.matches("[0-9]{1,5}(\\.[0-9]+)?")){
+                        int sec=(int)Double.parseDouble(runtime);
+                        if(sec>0 && sec<86400)length=String.format(Locale.ROOT,"%02d:%02d:%02d",sec/3600,sec/60%60,sec%60);
+                    }
+                    c.items.add(new Content(kind,id,title,group,logo,url,a.getOrDefault("tvg-id",""),"", "",a.getOrDefault("rating",""),length,s,n,Content.timestamp(a.get("added"))));
                 }
                 title=null;
             }

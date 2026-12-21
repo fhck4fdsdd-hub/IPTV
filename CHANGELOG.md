@@ -1,3 +1,9 @@
+# NightWave IPTV 0.14.0
+
+- Beschriftete Folgenwahl im Player und auffälligere Einblendung am Folgenende.
+- Zusätzliche Laufzeitquellen, Unterstützung für Folgen ohne Serienkennung und Abspannmarken ohne bekannte Gesamtdauer.
+- Dezente Akzente in Mint und Apricot auf schwarzem Grund.
+
 # NightWave IPTV 0.13.0
 
 - Profilwahl nach dem Laden mit vertikaler Profilliste, animiertem Fokus und eigener Nachtlandschaft.
