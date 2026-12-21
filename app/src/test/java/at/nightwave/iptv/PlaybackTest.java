@@ -13,6 +13,20 @@ import static org.junit.Assert.*;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=34)
 public class PlaybackTest {
+    @Test @Config(qualifiers="television")
+    public void tvLauncherUsesWideIconsAndBanner(){
+        MainActivity activity=controller.get();
+        android.graphics.drawable.Drawable banner=activity.getDrawable(R.drawable.tv_banner);
+        assertEquals(16f/9f,(float)banner.getIntrinsicWidth()/banner.getIntrinsicHeight(),0.01f);
+        for(int id:new int[]{activity.getApplicationInfo().icon, R.mipmap.ic_launcher,
+                R.mipmap.ic_launcher_round}){
+            android.graphics.drawable.BitmapDrawable tile=
+                (android.graphics.drawable.BitmapDrawable)activity.getDrawable(id);
+            assertEquals(640,tile.getBitmap().getWidth());
+            assertEquals(360,tile.getBitmap().getHeight());
+        }
+    }
+
     private ActivityController<MainActivity> controller;
     private LiveStage stage;
     private LinearLayout page;

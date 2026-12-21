@@ -1,3 +1,8 @@
+# NightWave IPTV 1.0.2
+
+- Auf Fernsehern verwenden App-Symbol, rundes Symbol und Banner dieselbe 16:9-Kachel mit deckend schwarzem Hintergrund. Die Darstellung der Fläche außerhalb des Bildes bestimmt der Launcher.
+- Auf Smartphones und Tablets bleiben die adaptiven Symbole erhalten.
+
 # NightWave IPTV 1.0.1
 
 - Neues App-Symbol mit mintfarbenem und violettem Verlauf, randfüllendem Hintergrund und angepasstem Zuschnitt für runde Symbole.

@@ -1,0 +1,4 @@
+<resources>
+    <!-- Some TV launchers use the application icon even for wide tiles. -->
+    <item type="mipmap" name="ic_launcher_round">@mipmap/ic_launcher</item>
+</resources>
