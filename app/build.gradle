@@ -13,8 +13,8 @@ android {
         applicationId 'at.nightwave.iptv'
         minSdk 26
         targetSdk 34
-        versionCode 12
-        versionName '0.12.0'
+        versionCode 13
+        versionName '0.13.0'
     }
     signingConfigs {
         debug {
@@ -37,6 +37,7 @@ dependencies {
     implementation 'androidx.media3:media3-exoplayer:1.5.1'
     implementation 'androidx.media3:media3-exoplayer-hls:1.5.1'
     implementation 'androidx.media3:media3-exoplayer-dash:1.5.1'
+    implementation 'androidx.media3:media3-extractor:1.5.1'
     implementation 'androidx.media3:media3-ui:1.5.1'
     implementation 'com.google.zxing:core:3.5.3'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'

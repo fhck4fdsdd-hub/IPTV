@@ -21,7 +21,7 @@ final class Intro extends View {
         this.full=full;
         setContentDescription(full?"NightWave":"Laden");
         setClickable(full);
-        if(full)setBackgroundColor(0xff070e19);
+        if(full)setBackgroundColor(0xff000000);
         logo.moveTo(23,66);logo.lineTo(23,36);logo.lineTo(51,72);
         logo.lineTo(51,36);logo.lineTo(67,54);logo.lineTo(85,36);logo.lineTo(85,72);
         measure=new PathMeasure(logo,false);
@@ -33,8 +33,8 @@ final class Intro extends View {
     long remaining(){return animated?Math.max(0,1150-(SystemClock.uptimeMillis()-start)):0;}
     @Override protected void onSizeChanged(int w,int h,int ow,int oh){
         scale=full?Math.min(w/245f,h/188f):Math.min(w,h)/82f;
-        halo=new RadialGradient(54,54,94,new int[]{0x3024d4c2,0x15135786,0x00071427},null,Shader.TileMode.CLAMP);
-        shine=new LinearGradient(23,36,85,72,0xffa4fff3,0xff28cbbd,Shader.TileMode.CLAMP);
+        halo=new RadialGradient(54,54,94,new int[]{0x30dddddd,0x15777777,0x00000000},null,Shader.TileMode.CLAMP);
+        shine=new LinearGradient(23,36,85,72,0xffffffff,0xffbcbcbc,Shader.TileMode.CLAMP);
     }
     @Override protected void onDraw(Canvas canvas){
         if(scale<=0)return;
@@ -53,7 +53,7 @@ final class Intro extends View {
         ink.setStrokeWidth(7);ink.setAlpha((int)(190+65*pulse));canvas.drawPath(stroke,ink);
         if(full){
             float label=Math.max(0,Math.min(1,(ms-420)/440f));
-            ink.setShader(null);ink.setStyle(Paint.Style.FILL);ink.setColor(0xffe6f5fb);
+            ink.setShader(null);ink.setStyle(Paint.Style.FILL);ink.setColor(0xffffffff);
             ink.setAlpha((int)(255*label));ink.setTextSize(10);
             canvas.drawText("NIGHTWAVE",54,101-5*label,ink);
         }

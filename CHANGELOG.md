@@ -1,3 +1,9 @@
+# NightWave IPTV 0.13.0
+
+- Profilwahl nach dem Laden mit vertikaler Profilliste, animiertem Fokus und eigener Nachtlandschaft.
+- Schwarze Oberfläche mit grauen Akzenten, adaptivem App-Symbol und größerem Logo im TV-Banner.
+- Frühere Folgenauswahl mit optionalen Anbieter- und Kapitelmarken, selbst gesetztem Abspann oder Laufzeitschätzung.
+
 # NightWave IPTV 0.12.0
 
 - Live-Vorschau behält beim Senderwechsel die Player-Instanz und prüft den Senderschutz.

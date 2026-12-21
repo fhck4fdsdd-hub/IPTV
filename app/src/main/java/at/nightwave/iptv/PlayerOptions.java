@@ -58,7 +58,7 @@ final class PlayerOptions {
         String[] rows=new String[]{"Bildformat   ·   "+FORMATS[format],"Audiospur","Untertitel",
             "Videoqualität","Stream-Informationen","Extern öffnen","Geschwindigkeit",
             "Sender und Folgen","Schlaf-Timer"+(sleepAt>0?"  ·  "+Math.max(1,(sleepAt-android.os.SystemClock.uptimeMillis()+59999)/60000)+" Min.":""),"Wiedergabe-Standards"};
-        if(markers!=null){rows=Arrays.copyOf(rows,11);rows[10]="Intro für diese Serie festlegen";}
+        if(markers!=null){rows=Arrays.copyOf(rows,11);rows[10]="Intro und Abspann festlegen";}
         show("Wiedergabe",rows,-1,n->{
             if(n==10)markers.run();
             if(n<=2)quick(player,n);
@@ -150,7 +150,7 @@ final class PlayerOptions {
         }
         sheet.setContentView(scroll);
         Window window=sheet.getWindow();
-        window.setBackgroundDrawable(new ColorDrawable(0xf5101c29));
+        window.setBackgroundDrawable(new ColorDrawable(0xf5141414));
         window.setGravity(Gravity.END);window.setDimAmount(.35f);
         window.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         sheet.show();

@@ -404,4 +404,46 @@ public class PlaybackTest {
         dialog().getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
         advance(100);assertTrue(a.isFinishing());
     }
+    @Test public void providerAndChapterMarksCanAdvanceTheOffer()throws Exception{
+        Content episode=live("chapter");
+        EpisodeMarks.read(episode,new org.json.JSONObject().put("credits_start",1600)
+            .put("intro_start_ms",4000).put("intro_end",82));
+        assertEquals(4000,episode.openingMs);assertEquals(82000,episode.openingEndMs);
+        assertEquals(1597000,EpisodeMarks.offerAt(1800000,episode.creditsMs,0));
+        androidx.media3.extractor.metadata.id3.Id3Frame title=
+            new androidx.media3.extractor.metadata.id3.TextInformationFrame("TIT2",null,"Abspann");
+        EpisodeMarks marks=new EpisodeMarks();
+        marks.inspect(new androidx.media3.common.Metadata(new androidx.media3.extractor.metadata.id3.ChapterFrame(
+            "ch07",1630000,1800000,-1,-1,new androidx.media3.extractor.metadata.id3.Id3Frame[]{title})));
+        assertEquals(1630000,marks.credits);
+        assertEquals(0,Playback.actionAt(1626999,1800000,0,0,true,marks.credits,190000));
+        assertEquals(2,Playback.actionAt(1627000,1800000,0,0,true,marks.credits,190000));
+        assertEquals(1647000,EpisodeMarks.offerAt(1800000,0,150000));
+        assertEquals(1710000,EpisodeMarks.offerAt(1800000,40000,0));
+        assertEquals(570000,EpisodeMarks.offerAt(600000,0,0));
+    }
+    @Test public void profileChooserWaitsForIntroAndDoesNotReload()throws Exception{
+        MainActivity a=controller.get();
+        java.lang.reflect.Field provider=MainActivity.class.getDeclaredField("provider");
+        provider.setAccessible(true);provider.set(a,new Provider(Provider.Type.M3U_URL,"https://example.invalid","",""));
+        a.render();
+        View decor=a.getWindow().getDecorView();
+        assertNotNull(child(decor,Intro.class));
+        android.app.Dialog before=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue(before==null || !before.isShowing());
+        advance(2200);
+        assertNull(child(decor,Intro.class));
+        android.app.Dialog picker=org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertNotNull(picker);assertTrue(picker.isShowing());
+        picker.getWindow().getDecorView().findViewWithTag("profile:main").performClick();
+        advance(200);
+        assertFalse(picker.isShowing());assertNull(child(decor,Intro.class));
+        assertNotNull(child(decor,SideMenu.class));
+    }
+    @Test public void launcherUsesAdaptiveLayers(){
+        android.graphics.drawable.Drawable icon=controller.get().getDrawable(R.mipmap.ic_launcher);
+        assertTrue(icon instanceof android.graphics.drawable.AdaptiveIconDrawable);
+        android.graphics.drawable.AdaptiveIconDrawable adaptive=(android.graphics.drawable.AdaptiveIconDrawable)icon;
+        assertNotNull(adaptive.getBackground());assertNotNull(adaptive.getForeground());
+    }
 }

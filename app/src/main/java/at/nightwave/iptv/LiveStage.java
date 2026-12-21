@@ -35,7 +35,7 @@ final class LiveStage extends FrameLayout {
         root.addView(split,new LinearLayout.LayoutParams(-1,0,1));
         panel=a.vertical();
         panel.setVisibility(GONE);
-        panel.setBackground(Ui.stroke(a,Ui.SURFACE,14,1,0xff53518a));
+        panel.setBackground(Ui.stroke(a,Ui.SURFACE,14,1,0xff4a4a4a));
         panel.setPadding(dp(3),dp(3),dp(3),dp(3));
         slot=new View(a){
             @Override protected void onMeasure(int w,int h){

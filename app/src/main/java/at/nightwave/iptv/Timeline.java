@@ -11,7 +11,7 @@ import java.text.SimpleDateFormat;
 /** A single time window shared by the ruler and all visible channels. */
 final class Timeline {
     static final long HALF=1800000L;
-    private static final int[] TONES={0xff244358,0xff49304f,0xff204741,0xff393563,0xff543340,0xff26416a};
+    private static final int[] TONES={0xff303030,0xff242424,0xff383838,0xff282828,0xff333333,0xff212121};
     private final MainActivity host;
     private final SimpleDateFormat hour=new SimpleDateFormat("HH:mm",Locale.GERMANY);
     private final SimpleDateFormat day=new SimpleDateFormat("EEE dd.MM.",Locale.GERMANY);
@@ -75,7 +75,7 @@ final class Timeline {
             setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
             channel=host.horizontal();channel.setPadding(dp(6),0,dp(6),0);
             ImageView logo=new ImageView(host);logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            logo.setBackground(Ui.round(host,0xffe6edf6,8));logo.setPadding(dp(3),dp(3),dp(3),dp(3));
+            logo.setBackground(Ui.round(host,0xffe8e8e8,8));logo.setPadding(dp(3),dp(3),dp(3),dp(3));
             if(!i.image.isEmpty()){
                 channel.addView(logo,new LayoutParams(dp(40),dp(38)));
                 Art.load(logo,i.image,dp(90),dp(76));
@@ -98,7 +98,7 @@ final class Timeline {
         }
         private void highlight(){
             boolean focused=isFocused() && cursor<0;
-            channel.setBackground(focused?Ui.stroke(host,0xff214957,11,2,Ui.ACCENT):Ui.round(host,Ui.SURFACE2,11));
+            channel.setBackground(focused?Ui.stroke(host,0xff343434,11,2,Ui.ACCENT):Ui.round(host,Ui.SURFACE2,11));
             setContentDescription(item.title+(cursor>=0?", "+strip.entries.get(cursor).title:", OK für Vorschau, rechts zum Programm"));
             strip.invalidate();
         }
@@ -163,7 +163,7 @@ final class Timeline {
         @Override protected void onDraw(Canvas c){
             float unit=step(getWidth()),pad=dp(5),r=dp(10);
             int h=getHeight();
-            paint.setColor(0x66162039);c.drawRoundRect(pad,0,getWidth(),h,r,r,paint);
+            paint.setColor(0x66202020);c.drawRoundRect(pad,0,getWidth(),h,r,r,paint);
             boolean drawn=false;
             for(int n=0;n<entries.size();n++){
                 Content.Program p=entries.get(n);
@@ -187,7 +187,7 @@ final class Timeline {
             if(!drawn)label(c,entries.isEmpty()?hint:"Keine Sendung in diesem Zeitraum",dp(15),h*.58f,getWidth()-dp(23),13,Ui.MUTED,false);
             float marker=(now-origin)*unit/HALF;
             if(marker>=0 && marker<getWidth()){
-                paint.setColor(0xffff897e);c.drawRect(marker,0,marker+dp(1),h,paint);
+                paint.setColor(0xffffffff);c.drawRect(marker,0,marker+dp(1),h,paint);
             }
         }
     }

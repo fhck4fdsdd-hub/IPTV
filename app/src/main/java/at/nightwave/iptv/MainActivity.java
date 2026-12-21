@@ -69,18 +69,15 @@ public final class MainActivity extends Activity {
         store=new Store(this);
         try{if(store.p.contains("xmltv"))customGuide=store.unseal(store.p.getString("xmltv",""));}catch(Exception ignored){}
         catalogCache=new CatalogCache(this);provider=store.provider();
-        if(provider==null)showSetup(false);
-        else if(b==null){
-            profiles=new Profiles(this,true,()->{store=new Store(this);restoreOrLoad(provider);});
-            profiles.show();
-            return;
-        }else restoreOrLoad(provider);
+        chooseAfterLoad=b==null;
+        if(provider==null)showSetup(false);else restoreOrLoad(provider);
         if(b==null && !loading){showIntro();finishIntro();}
     }
     @Override protected void onResume() {
         super.onResume();
         if(root!=null&&!setup&&!loading) {if(detail&&displayedDetail!=null&&detailData!=null)drawDetail(displayedDetail,detailData,"");else render();}
     }
+    private boolean chooseAfterLoad;
     private Profiles profiles;
     void profilesClosed(Profiles dialog){if(profiles==dialog)profiles=null;}
     private boolean initialMenu=true;
@@ -117,6 +114,13 @@ public final class MainActivity extends Activity {
         layer.addView(intro);
         ((ViewGroup)getWindow().getDecorView()).addView(layer,new FrameLayout.LayoutParams(-1,-1));
     }
+    private void openStartupProfiles(){
+        if(!chooseAfterLoad || provider==null || loading || setup || isFinishing() || isDestroyed() || profiles!=null)return;
+        profiles=new Profiles(this,true,()->{
+            chooseAfterLoad=false;store=new Store(this);resetNavigation();render();
+        });
+        profiles.show();
+    }
     private void finishIntro(){
         Intro current=intro;
         if(current==null)return;
@@ -127,6 +131,7 @@ public final class MainActivity extends Activity {
             if(layer==null)return;
             layer.animate().alpha(0).setDuration(220).withEndAction(()->{
                 if(layer.getParent() instanceof ViewGroup)((ViewGroup)layer.getParent()).removeView(layer);
+                openStartupProfiles();
             }).start();
         },current.remaining());
     }
@@ -278,7 +283,7 @@ public final class MainActivity extends Activity {
     }
     void shell(boolean nav) {
         if(stage!=null)stage.close();
-        root=vertical(); root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff142b40,BG,0xff1d1535})); open(root);
+        root=vertical(); root.setBackgroundColor(BG); open(root);
         root.setPadding(dp(tv?44:14),dp(tv?18:10),dp(tv?44:14),0);
         stage=null;timeline=null;
         if(!nav)screen=null;
@@ -556,6 +561,14 @@ public final class MainActivity extends Activity {
     static String tag(String section,Content i) { return "f:"+section+":"+i.key(); }
     // ---------- Screens ----------
     void render() {
+        if(chooseAfterLoad && provider!=null && !loading){
+            if(profiles!=null)return;
+            setup=false;detail=false;
+            // Keep the previous user's home screen out of the loading transition.
+            shell(false);
+            if(intro==null)openStartupProfiles();
+            return;
+        }
         rememberFocus();
         detail=false;setup=false;shell(true);screen=screenKey();
         if(!catalog.warnings.isEmpty()){
@@ -734,7 +747,7 @@ public final class MainActivity extends Activity {
     }
     void sectionTitle(LinearLayout into,String title,String count) {
         LinearLayout line=horizontal();line.setPadding(dp(6),0,dp(6),0);
-        TextView t=text(title,tv?21:19,0xffb7acff,true);t.setMaxLines(1);t.setEllipsize(TextUtils.TruncateAt.END);
+        TextView t=text(title,tv?21:19,0xffdedede,true);t.setMaxLines(1);t.setEllipsize(TextUtils.TruncateAt.END);
         line.addView(t,new LinearLayout.LayoutParams(0,-2,1));
         if(!count.isEmpty())line.addView(text(count,13,Ui.SUBTLE,false));
         add(into,line,-1,-2,2);
@@ -1016,7 +1029,7 @@ public final class MainActivity extends Activity {
         FrameLayout h=new FrameLayout(this);h.setBackground(Ui.round(this,PANEL,24));h.setClipToOutline(true);h.setMinimumHeight(dp(tv?280:220));
         ImageView back=new ImageView(this);back.setScaleType(ImageView.ScaleType.CENTER_CROP);h.addView(back,new FrameLayout.LayoutParams(-1,-1));
         if(i.kind!=Content.Kind.LIVE)Art.load(back,i.image,dp(posterW()),dp(posterH()));
-        View scrim=new View(this);scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xf40b0c10,0xe00b0c10,0x8c0b0c10}));
+        View scrim=new View(this);scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xf4050505,0xe0050505,0x8c050505}));
         h.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout content=horizontal();open(content);content.setPadding(dp(32),dp(28),dp(32),dp(28));
         LinearLayout info=vertical();open(info);
@@ -1067,7 +1080,7 @@ public final class MainActivity extends Activity {
         FrameLayout hero=new FrameLayout(this);hero.setBackground(Ui.round(this,PANEL,24));hero.setClipToOutline(true);hero.setMinimumHeight(dp(tv?300:240));
         ImageView backdrop=new ImageView(this);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);hero.addView(backdrop,new FrameLayout.LayoutParams(-1,-1));
         if(!live){android.util.DisplayMetrics m=getResources().getDisplayMetrics();Art.load(backdrop,d.image,m.widthPixels/2,m.heightPixels/2);}
-        View scrim=new View(this);scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xf40b0c10,0xdc0b0c10,0x800b0c10}));
+        View scrim=new View(this);scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xf4050505,0xdc050505,0x80050505}));
         hero.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
         LinearLayout content=horizontal();content.setGravity(Gravity.TOP);open(content);content.setPadding(dp(28),dp(26),dp(28),dp(26));
         int pw=tv?170:130;
@@ -1217,11 +1230,11 @@ public final class MainActivity extends Activity {
     void programInfo(Content item,Content.Program p){
         boolean live=p.current(System.currentTimeMillis());
         LinearLayout card=vertical();card.setPadding(dp(24),dp(22),dp(24),dp(8));
-        card.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff1a3850,0xff231e40,Ui.SURFACE}));
+        card.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff242424,0xff151515,Ui.SURFACE}));
         String date=p.start>0?Recordings.time(p.start).split("  ")[0]:"";
         add(card,text((live?"LIVE   ·   ":"")+item.title,14,Ui.ACCENT,true),-1,-2,8);
         add(card,text(p.title,23,Ui.TEXT,true),-1,-2,6);
-        add(card,text(date+"   "+Guide.label(p.start,p.end,""),14,0xffc7bcff,true),-1,-2,12);
+        add(card,text(date+"   "+Guide.label(p.start,p.end,""),14,0xffdddddd,true),-1,-2,12);
         if(!p.description.isEmpty())add(card,text(p.description,15,Ui.TEXT2,false),-1,-2,12);
         ScrollView details=new ScrollView(this);details.addView(card);
         AlertDialog.Builder info=new AlertDialog.Builder(this).setView(details)

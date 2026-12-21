@@ -132,9 +132,12 @@ final class Provider {
                     JSONObject e=episodes.optJSONObject(i); if(e==null) continue;
                     String id=str(e,"id"); if(id.isEmpty()) continue;
                     JSONObject info=e.optJSONObject("info"); int season=e.optInt("season",safeInt(k)); int episode=e.optInt("episode_num",i+1);
-                    d.episodes.add(new Content(Content.Kind.EPISODE,id,first(str(e,"title"),"Folge "+episode),item.title,
+                    Content entry=new Content(Content.Kind.EPISODE,id,first(str(e,"title"),"Folge "+episode),item.title,
                         first(str(info,"movie_image"),item.image),stream("series",id,first(str(e,"container_extension"),"mp4")),"",str(info,"plot"),
-                        "",str(info,"rating"),str(info,"duration"),season,episode));
+                        "",str(info,"rating"),str(info,"duration"),season,episode);
+                    EpisodeMarks.read(entry,e);
+                    EpisodeMarks.read(entry,info);
+                    d.episodes.add(entry);
                 }
             }
         }

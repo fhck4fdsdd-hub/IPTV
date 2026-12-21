@@ -58,43 +58,69 @@ final class Profiles {
     }
     void dismiss(){dialog.dismiss();}
     void show(){
-        ScrollView scroll=new ScrollView(host);scroll.setFillViewport(true);
-        scroll.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff183c50,Ui.BG,0xff271d4a}));
-        LinearLayout stack=host.vertical();stack.setGravity(Gravity.CENTER);
-        stack.setPadding(hostSize(16),hostSize(30),hostSize(16),hostSize(30));
+        FrameLayout screen=new FrameLayout(host);
+        screen.setBackgroundColor(Ui.BG);
+        NightScene art=new NightScene(host,38,false);
+        screen.addView(art,new FrameLayout.LayoutParams(-1,-1));
+        ScrollView scroll=new ScrollView(host);scroll.setFillViewport(true);scroll.setVerticalScrollBarEnabled(false);
+        screen.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+        LinearLayout stack=host.vertical();stack.setGravity(Gravity.CENTER_VERTICAL);
+        boolean wide=host.getResources().getConfiguration().screenWidthDp>=600;
+        int inset=hostSize(wide?48:18);
+        stack.setPadding(inset,hostSize(28),hostSize(12),hostSize(28));
         scroll.addView(stack);
-        host.add(stack,host.text("Wer schaut gerade?",28,Ui.TEXT,true),-2,-2,8);
-        TextView hint=host.text("Eigene Favoriten und eigener Wiedergabestand",15,Ui.TEXT2,false);
-        hint.setGravity(Gravity.CENTER);host.add(stack,hint,-2,-2,24);
+        TextView brand=host.text("NIGHTWAVE",wide?26:21,Ui.TEXT,true);
+        brand.setLetterSpacing(.15f);
+        host.add(stack,brand,-2,-2,4);
+        host.add(stack,host.text("Profil wählen",17,Ui.TEXT2,false),-2,-2,18);
         String active=prefs.getString("active","main");
         View selected=null;
-        int n=0;
-        int columns=Math.max(1,Math.min(4,(host.getResources().getConfiguration().screenWidthDp-32)/150));
-        LinearLayout row=null;
-        for(String id:ids()){
-            String label=prefs.getString("name."+id,"Hauptprofil");
-            if(n%columns==0){
-                row=host.horizontal();row.setGravity(Gravity.CENTER);host.add(stack,row,-2,-2,12);
-            }
-            LinearLayout t=host.vertical();t.setGravity(Gravity.CENTER);
-            t.setTag("profile:"+id);t.setFocusable(true);t.setOnClickListener(v->select(id));
-            t.setBackground(Ui.row(host,22));Ui.bindFocus(t,t,1.05f,hostSize(6));
-            int tone=new int[]{0xff276887,0xff654b9e,0xff23756a,0xff914365}[n++%4];
-            TextView avatar=host.text(label.substring(0,label.offsetByCodePoints(0,1)).toUpperCase(Locale.GERMAN),32,Ui.TEXT,true);
-            avatar.setGravity(Gravity.CENTER);
-            GradientDrawable tile=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{tone,Ui.SURFACE2});
-            tile.setCornerRadius(hostSize(24));avatar.setBackground(tile);host.add(t,avatar,70,70,8);
-            TextView name=host.text((active.equals(id)?"✓  ":"")+label,15,active.equals(id)?Ui.ACCENT:Ui.TEXT,true);
-            name.setGravity(Gravity.CENTER);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            host.add(t,name,120,-2,0);host.beside(row,t,136,136);
-            if(id.equals(active))selected=t;
+        List<String> all=ids();Collections.sort(all);
+        all.remove("main");all.add(0,"main");
+        all.add(null);
+        int size=wide?70:60;
+        for(String id:all){
+            boolean add=id==null;
+            String label=add?"Profil hinzufügen":prefs.getString("name."+id,"Hauptprofil");
+            LinearLayout row=host.horizontal();row.setFocusable(true);
+            row.setClipChildren(false);row.setClipToPadding(false);
+            row.setContentDescription(label);row.setTag(add?"profile:add":"profile:"+id);
+            row.setOnClickListener(v->{if(add)edit(null);else select(id);});
+            if(!add)row.setOnLongClickListener(v->{edit(id);return true;});
+            FrameLayout tile=new FrameLayout(host);
+            tile.setBackground(Ui.round(host,0xff151515,12));tile.setClipToOutline(true);
+            if(!add)tile.addView(new NightScene(host,id.hashCode(),true),new FrameLayout.LayoutParams(-1,-1));
+            String initial=add?"+":label.substring(0,label.offsetByCodePoints(0,1)).toUpperCase(Locale.GERMAN);
+            TextView letter=host.text(initial,add?31:22,Ui.TEXT,true);
+            letter.setGravity(add?Gravity.CENTER:Gravity.BOTTOM|Gravity.START);
+            if(!add)letter.setPadding(hostSize(7),0,0,hostSize(2));
+            tile.addView(letter,new FrameLayout.LayoutParams(-1,-1));
+            host.beside(row,tile,size,size);
+            TextView name=host.text(label,wide?20:17,Ui.MUTED,true);
+            name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            name.setShadowLayer(5,0,1,0xff000000);
+            row.addView(name,new LinearLayout.LayoutParams(0,-2,1));
+            tile.setForeground(Ui.stroke(host,0,12,1,0xff555555));
+            row.setOnFocusChangeListener((v,focus)->{
+                tile.setForeground(Ui.stroke(host,0,12,focus?3:1,focus?Ui.TEXT:0xff555555));
+                name.setTextColor(focus?Ui.TEXT:Ui.MUTED);
+                name.animate().translationX(focus?hostSize(9):0).setDuration(180).start();
+                Ui.animateFocus(tile,focus,1.10f,hostSize(4));
+            });
+            host.add(stack,row,wide?340:-1,size+8,6);
+            if(active.equals(id))selected=row;
         }
-        host.add(stack,host.button("＋   Profil hinzufügen",()->edit(null),true),260,48,10);
-        host.add(stack,host.button("Aktives Profil umbenennen",()->edit(active),false),260,48,0);
-        dialog.setContentView(scroll);dialog.show();
+        host.add(stack,host.button("Profil bearbeiten",()->{
+            String[] names=new String[all.size()-1];
+            for(int i=0;i<names.length;i++)names[i]=prefs.getString("name."+all.get(i),"Hauptprofil");
+            new AlertDialog.Builder(host).setTitle("Profil bearbeiten").setItems(names,(d,n)->edit(all.get(n))).show();
+        },false),-2,-2,0);
+        dialog.setContentView(screen);dialog.show();
         if(selected!=null)selected.requestFocus();
-        stack.setAlpha(0f);stack.setTranslationY(hostSize(12));
-        stack.animate().alpha(1).translationY(0).setDuration(280).start();
+        stack.setAlpha(0f);stack.setTranslationX(-hostSize(15));
+        stack.animate().alpha(1).translationX(0).setDuration(300).start();
+        art.setAlpha(0f);art.setScaleX(1.05f);art.setScaleY(1.05f);
+        art.animate().alpha(1).scaleX(1).scaleY(1).setDuration(800).start();
     }
     private int hostSize(int dp){return Ui.dp(host,dp);}
 }

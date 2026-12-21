@@ -19,13 +19,13 @@ final class SideMenu extends FrameLayout {
         stage=content;
         addView(content);
         shade=new FrameLayout(a);
-        shade.setBackgroundColor(0x9c020610);
+        shade.setBackgroundColor(0x9c000000);
         shade.setOnClickListener(v->close());
         addView(shade);
         drawer=new ScrollView(a);
         drawer.setClickable(true);
         drawer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-            new int[]{0xff183c50,0xff131c35,0xff281c44}));
+            new int[]{0xff1c1c1c,0xff101010,0xff050505}));
         drawer.setVerticalScrollBarEnabled(false);
         width=Math.min(dp(264),getResources().getDisplayMetrics().widthPixels*4/5);
         shade.addView(drawer,new LayoutParams(width,-1));

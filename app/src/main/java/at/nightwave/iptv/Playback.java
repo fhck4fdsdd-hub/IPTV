@@ -34,6 +34,7 @@ final class Playback extends FrameLayout {
     private boolean full, touching, hiding, resumePlay=true;
     private long position=-1;
     private int index;
+    private EpisodeMarks marks=new EpisodeMarks();
     java.util.function.Consumer<Content> onChannelChanged;
     private final Runnable tick=new Runnable(){
         public void run(){saveProgress();handler.postDelayed(this,8000);}
@@ -61,7 +62,7 @@ final class Playback extends FrameLayout {
         View gear=controls.findViewById(androidx.media3.ui.R.id.exo_settings);
         if(gear!=null){gear.setVisibility(GONE);gear.setFocusable(false);gear.setOnClickListener(null);}
         View shade=controls.findViewById(androidx.media3.ui.R.id.exo_controls_background);
-        if(shade!=null)shade.setBackgroundColor(0x19020915);
+        if(shade!=null)shade.setBackgroundColor(0x19000000);
         View bottom=controls.findViewById(androidx.media3.ui.R.id.exo_bottom_bar);
         if(bottom!=null)bottom.setBackgroundColor(Color.TRANSPARENT);
         LayoutParams frame=(LayoutParams)controls.getLayoutParams();
@@ -79,12 +80,12 @@ final class Playback extends FrameLayout {
         View fade=new View(a);
         fade.setBackground(new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-            new int[]{0xee071020,0xa1121c38,0x00121c38}));
+            new int[]{0xee080808,0xa1161616,0x00161616}));
         chrome.addView(fade,0,new LayoutParams(-1,dp(184),Gravity.BOTTOM));
         LinearLayout bar=new LinearLayout(a);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(14),dp(14),dp(14),dp(30));
-        bar.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xf408101d,0x9908101d,0x0008101d}));
+        bar.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xf4090909,0x990a0a0a,0x000a0a0a}));
         TextView leave=button("‹",back);leave.setContentDescription("Zurück");bar.addView(leave);
         title=new TextView(a);
         title.setTextColor(Color.WHITE);
@@ -114,7 +115,7 @@ final class Playback extends FrameLayout {
         bar.addView(settings);
         chrome.addView(bar,new LayoutParams(-1,-2,Gravity.TOP));
         suggestion=button("",this::acceptSuggestion);
-        suggestion.setBackground(Ui.pill(a,0xe5233756,16));
+        suggestion.setBackground(Ui.pill(a,0xe5333333,16));
         suggestion.setVisibility(GONE);
         LayoutParams corner=new LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.END);
         corner.setMargins(dp(14),0,dp(22),dp(138));addView(suggestion,corner);
@@ -135,7 +136,7 @@ final class Playback extends FrameLayout {
         t.setGravity(Gravity.CENTER);t.setPadding(dp(12),dp(10),dp(12),dp(10));
         t.setMinWidth(dp(44));t.setMinHeight(dp(44));
         t.setTextColor(Ui.textStates(Ui.TEXT,Ui.BG,Ui.ACCENT));
-        t.setBackground(Ui.pill(host,0x99253649,22));t.setFocusable(true);
+        t.setBackground(Ui.pill(host,0x99252525,22));t.setFocusable(true);
         Ui.bindFocus(t,t,1.05f,dp(3));t.setOnClickListener(v->action.run());
         return t;
     }
@@ -271,6 +272,12 @@ final class Playback extends FrameLayout {
             player.setAudioAttributes(AudioAttributes.DEFAULT,true);
             player.setHandleAudioBecomingNoisy(true);
             player.addListener(new Player.Listener(){
+                @Override public void onMetadata(Metadata metadata){if(isEpisode())marks.inspect(metadata);}
+                @Override public void onTracksChanged(Tracks tracks){
+                    if(!isEpisode())return;
+                    for(Tracks.Group group:tracks.getGroups())for(int i=0;i<group.length;i++)
+                        if(group.isTrackSelected(i))marks.inspect(group.getTrackFormat(i).metadata);
+                }
                 @Override public void onPlayerError(PlaybackException error){
                     if(player==null || !Network.webUrl(item().url) || reconnects>=3)return;
                     int code=error.errorCode;
@@ -302,6 +309,7 @@ final class Playback extends FrameLayout {
         else subtitle.setText(content.kind==Content.Kind.EPISODE?"SERIE   ·   "+content.group:"FILM   ·   "+content.group);
         prev.setVisibility(index>0?VISIBLE:GONE);
         next.setVisibility(index+1<queue.size()?VISIBLE:GONE);
+        marks=new EpisodeMarks();
         player.setMediaItem(MediaItem.fromUri(content.url));
         long resume=offset>=0?offset:store.position(content.key());
         if(content.kind!=Content.Kind.LIVE && resume>0)player.seekTo(resume);
@@ -342,32 +350,57 @@ final class Playback extends FrameLayout {
         long at=Math.max(0,position());
         long start=marker("introFrom_"),end=marker("introTo_");
         String from=store.key("introFrom_",seriesKey),to=store.key("introTo_",seriesKey);
-        new AlertDialog.Builder(host).setTitle("Serienintro   ·   "+time(start)+" – "+time(end))
-            .setItems(new String[]{"Anfang bei "+time(at),"Ende bei "+time(at),"Marken löschen"},(d,n)->{
+        long duration=player.getDuration(),learned=marker("creditsLeft_");
+        String creditsKey=store.key("creditsLeft_",seriesKey);
+        new AlertDialog.Builder(host).setTitle("Intro und Abspann")
+            .setItems(new String[]{"Intro beginnt bei "+time(at),"Intro endet bei "+time(at),"Intro zurücksetzen  ·  "+time(start)+" – "+time(end),
+                "Abspann beginnt bei "+time(at),"Abspann zurücksetzen"+(learned>0?"  ·  "+time(learned)+" Restzeit":"")},(d,n)->{
                 android.content.SharedPreferences.Editor edit=store.p.edit();
                 if(n==0){edit.putLong(from,at);if(at>=end)edit.remove(to);}
                 else if(n==1){
                     if(at<=start){Toast.makeText(host,"Das Ende muss nach dem Anfang liegen.",Toast.LENGTH_SHORT).show();return;}
                     edit.putLong(to,at);
-                }else edit.remove(from).remove(to);
+                }else if(n==2)edit.remove(from).remove(to);
+                else if(n==3){
+                    if(duration<=at || at<duration-duration/4){
+                        Toast.makeText(host,"Bitte im letzten Viertel der Folge markieren.",Toast.LENGTH_LONG).show();return;
+                    }
+                    edit.putLong(creditsKey,duration-at);
+                }else edit.remove(creditsKey);
                 edit.apply();
-                Toast.makeText(host,n==2?"Marken entfernt":"Für dieses Profil und diese Serie gespeichert",Toast.LENGTH_SHORT).show();
+                Toast.makeText(host,n==2||n==4?"Marken entfernt":"Für dieses Profil und diese Serie gespeichert",Toast.LENGTH_SHORT).show();
             }).setNegativeButton("Schließen",null).show();
     }
     static int actionAt(long pos,long duration,long from,long to,boolean next){
+        return actionAt(pos,duration,from,to,next,0,0);
+    }
+    static int actionAt(long pos,long duration,long from,long to,boolean next,long credits,long learned){
         if(pos<0 || duration<=0 || pos>=duration)return 0;
-        if(next && duration-pos<=10000)return 2;
+        if(next && pos>=EpisodeMarks.offerAt(duration,credits,learned))return 2;
         return pos>=from && pos<to && to<duration?1:0;
     }
     private int actionNow(){
         if(!full || player==null || !isEpisode() || state==State.ERROR)return 0;
-        return actionAt(position(),player.getDuration(),marker("introFrom_"),marker("introTo_"),
-            index+1<queue.size() && queue.get(index+1).kind==Content.Kind.EPISODE);
+        long from=marker("introFrom_"),to=marker("introTo_");
+        if(to==0 && !store.p.contains(store.key("introFrom_",seriesKey))){
+            from=marks.to>0?marks.from:item().openingMs;
+            to=marks.to>0?marks.to:item().openingEndMs;
+        }
+        long credits=marks.credits>0?marks.credits:item().creditsMs;
+        return actionAt(position(),player.getDuration(),from,to,
+            index+1<queue.size() && queue.get(index+1).kind==Content.Kind.EPISODE,credits,marker("creditsLeft_"));
     }
     private void acceptSuggestion(){
         int action=actionNow();
-        if(action==1)player.seekTo(marker("introTo_"));
-        if(action==2)switchItem(index+1);
+        if(action==1){
+            long manual=marker("introTo_");
+            player.seekTo(manual>0?manual:marks.to>0?marks.to:item().openingEndMs);
+        }
+        if(action==2){
+            Content old=item();long duration=player.getDuration();
+            switchItem(index+1);
+            if(old!=item())store.progress(old.key(),duration,duration);
+        }
         suggestion.setVisibility(GONE);
     }
     private final Runnable offer=new Runnable(){
