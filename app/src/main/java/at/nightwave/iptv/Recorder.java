@@ -80,6 +80,7 @@ public final class Recorder extends Service {
                 capture.run(info.getString("url"),destination);
             }catch(Exception error){failed=true;}
             boolean error=failed;
+            if(!db(this).contains(id))destination.delete();
             timer.post(()->{
                 if(!id.equals(active))return;
                 String status=destination.length()<376?"Fehler · Stream oder Speicher prüfen":

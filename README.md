@@ -1,4 +1,15 @@
-# NightWave IPTV · Version 1.0.2
+# NightWave IPTV · Version 1.4.0
+
+## Änderungen und Einrichtung ab 1.4
+
+- **HTTPS als Standard**. Für ältere HTTP-Anbieter muss unter Datenschutz & Sicherheit ausdrücklich HTTP zugelassen werden. Die Ausnahme gilt geräteweit auch für Streams, EPG und Bilder. Bei einer Aktualisierung kann eine erneute Bestätigung notwendig sein.
+- **Android-Handy koppeln**. Am TV unter „Mit Handy einrichten“ den verschlüsselten Code anzeigen. Auf einem zweiten Android-Gerät den Code fotografieren und in NightWave bei der Einrichtung über „Foto des TV-Codes öffnen“ auswählen. Nur eigene Codes verwenden. Der Code enthält einen einmaligen Schlüssel. Foto privat halten und anschließend löschen. Die Browseralternative ist unverschlüsselt.
+- **Anbieter wechseln**. Acht getrennte Plätze mit eigenen Katalogen und Profilverläufen. Entfernen und Ersetzen löscht auch zugehörige Timer und Aufnahmen. Alle Profile teilen sich die Anbieter. Verschlüsselte Backups übertragen Profilnamen, Wiedergabeoptionen, Favoriten und Fortschritt des aktuellen Platzes. Sie enthalten keine Zugangsdaten, PINs oder Videos. Das Backup-Passwort ist nicht wiederherstellbar.
+- **Aktuelles**. Unter Einstellungen → Startseite lassen sich Bereiche auswählen. Der optionale Online-Sportkalender kontaktiert ESPN und TheSportsDB. Daten und Logos können unvollständig oder verzögert sein. Die Zuordnung zum EPG ist ein Vorschlag. Vor einer Aufnahme Sender und Uhrzeit prüfen.
+- **Live-TV**. Unter EPG → TV-Optionen gibt es Multiview (2–4 Verbindungen und ausreichend Decoder erforderlich) und, nach einer Katalogaktualisierung, Xtream-Catch-up bei Sendern mit Archiv. Die Zeitversatzfunktion nutzt das verfügbare Spulfenster des Streams. Serienregeln suchen beim App-Start und Öffnen des Senderprogramms nach identischen Titeln auf demselben Sender. Wiederholungen sind möglich. Gesperrte Sender werden bei der automatischen Planung übersprungen. Bei Überschneidungen hat der bestehende Timer Vorrang.
+- **Updates**. Unter Einstellungen → Updates manuell oder optional täglich beim Start nach regulären GitHub-Releases suchen. Die App prüft Download-Adresse, SHA-256, Paketnamen, Version und Signatur. Android entscheidet über die Installation. Das erste Update auf 1.4.0 erfolgt manuell.
+
+Für den Gerätecheck auf Fire TV bitte das Update über die vorhandene App installieren, die Fernbedienung in großen Kategorien prüfen und mit berechtigten Quellen Wiedergabe, Aufnahme, Archiv, Sport und mehrere parallele Streams testen. Die folgenden älteren Versionshinweise sind historisch.
 
 [Aktuelle APK bei GitHub Releases](https://github.com/fhck4fdsdd-hub/IPTV/releases/latest)
 

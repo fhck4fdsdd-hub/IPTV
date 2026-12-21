@@ -1,5 +1,7 @@
 package at.nightwave.iptv;
 import android.app.*;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.GridLayoutManager;
 import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -64,14 +66,18 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
         AppTime.init(this);
+        Network.allowHttp=device().getBoolean("http",false);
         tv=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_TYPE_MASK)==Configuration.UI_MODE_TYPE_TELEVISION;
         getWindow().getDecorView().setBackgroundColor(BG);
         locks=new ChannelLock(this);
         store=new Store(this);
         try{if(store.p.contains("xmltv"))customGuide=store.unseal(store.p.getString("xmltv",""));}catch(Exception ignored){}
-        catalogCache=new CatalogCache(this);provider=store.provider();
+        catalogCache=new CatalogCache(this);provider=store.provider();if(provider!=null)provider.cache=catalogCache;
         chooseAfterLoad=b==null;
-        if(provider==null)showSetup(false);else restoreOrLoad(provider);
+        if(provider==null)showSetup(false);
+        else if(provider.type!=Provider.Type.M3U_FILE&&!Network.permitted(provider.address))showSetup(true);
+        else restoreOrLoad(provider);
+        if(b==null)Updates.start(this);
         if(b==null && !loading){showIntro();finishIntro();}
     }
     @Override protected void onResume() {
@@ -79,6 +85,7 @@ public final class MainActivity extends Activity {
         if(root!=null&&!setup&&!loading) {if(detail&&displayedDetail!=null&&detailData!=null)drawDetail(displayedDetail,detailData,"");else render();}
     }
     private boolean chooseAfterLoad;
+    Dialog multi;
     private Profiles profiles;
     void profilesClosed(Profiles dialog){if(profiles==dialog)profiles=null;}
     private boolean initialMenu=true;
@@ -97,7 +104,7 @@ public final class MainActivity extends Activity {
     @Override protected void onStop() {
         stopSports();
         if(stage!=null)stage.close();
-        locks.dismiss();closePairing(true);super.onStop();
+        if(multi!=null)multi.dismiss();locks.dismiss();closePairing(true);super.onStop();
     }
     @Override protected void onDestroy() { stopSports();if(profiles!=null)profiles.dismiss();generation++;closePairing(true);cancelImport();guideWorker.shutdownNow();worker.shutdownNow();cacheWorker.shutdown();super.onDestroy(); }
     void cancelImport(){if(importSession!=null){importSession.cancel();importSession=null;}if(importTask!=null){importTask.cancel(true);importTask=null;}}
@@ -122,6 +129,7 @@ public final class MainActivity extends Activity {
         Provider source=provider;
         String guide=guideUrl();
         guideWorker.submit(()->{try{source.schedule(guide);}catch(Exception unavailable){/* Short EPG remains available. */}});
+        refreshRules();
         profiles=new Profiles(this,true,()->{
             chooseAfterLoad=false;store=new Store(this);resetNavigation();render();
         });
@@ -178,10 +186,11 @@ public final class MainActivity extends Activity {
         });
     }
     void saveCatalog(Provider candidate,Content.Catalog result,long timestamp){
+        CatalogCache destination=catalogCache;
         cacheStatus="Katalog wird lokal gespeichert …";
         cacheWorker.execute(()->{
             boolean ok=false;
-            try{catalogCache.save(candidate,result,timestamp);ok=true;}catch(Exception ignored){}
+            try{destination.save(candidate,result,timestamp);ok=true;}catch(Exception ignored){}
             final boolean saved=ok;
             ui.post(()->{
                 if(isDestroyed()||isFinishing()||!sameProvider(provider,candidate)||catalog!=result)return;
@@ -225,22 +234,33 @@ public final class MainActivity extends Activity {
         return Bitmap.createBitmap(colors,w,h,Bitmap.Config.ARGB_8888);
     }
     void showPairing(boolean editing) {
+        new AlertDialog.Builder(this).setTitle("Mit Handy einrichten")
+            .setItems(new String[]{"TV · verschlüsselten Code anzeigen","Android-Handy · Foto des TV-Codes öffnen","Browser · unverschlüsselt …"},(d,i)->{
+                if(i==0)showPairing(editing,true);
+                else if(i==1)Phone.choose(this);
+                else new AlertDialog.Builder(this).setTitle("Ungeschützte Übertragung")
+                    .setMessage("Im Netzwerk können Zugangsdaten mitgelesen und verändert werden. Nur im vertrauten Heimnetz verwenden.")
+                    .setPositiveButton("Trotzdem starten",(b,w)->showPairing(editing,false)).setNegativeButton("Abbrechen",null).show();
+            }).setNegativeButton("Abbrechen",null).show();
+    }
+    private void showPairing(boolean editing,boolean secure) {
         hideKeyboard();closePairing(true);
         LinearLayout panel=vertical();panel.setPadding(dp(20),dp(10),dp(20),dp(10));panel.setGravity(Gravity.CENTER_HORIZONTAL);
         TextView status=text("Lokale Verbindung wird vorbereitet …",16,TEXT,true);status.setGravity(Gravity.CENTER);
         add(panel,status,-1,-2,10);
         ImageView code=new ImageView(this);code.setScaleType(ImageView.ScaleType.FIT_CENTER);code.setContentDescription("QR-Code für die Eingabe am Handy");code.setVisibility(View.GONE);
         add(panel,code,tv?238:224,tv?238:224,12);
-        TextView info=text("Handy und TV müssen im selben Heimnetz sein. Scanne den Code mit der Handy-Kamera, wähle Xtream oder M3U und sende die Daten. Bestätige anschließend am TV. Die lokale HTTP-Verbindung ist unverschlüsselt; nutze nur dein vertrauenswürdiges Heimnetz.",14,MUTED,false);
+        TextView info=text(secure?"Am Android-Handy diesen Code fotografieren. In NightWave unter Mit Handy einrichten das Foto öffnen. Beide Geräte müssen im selben Heimnetz sein. Foto privat halten und danach löschen.":"Handy und TV müssen im selben Heimnetz sein. Scanne den Code mit der Handy-Kamera, wähle Xtream oder M3U und sende die Daten. Bestätige anschließend am TV. Die lokale HTTP-Verbindung ist unverschlüsselt; nutze nur dein vertrauenswürdiges Heimnetz.",14,MUTED,false);
         add(panel,info,-1,-2,0);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Mit Handy einrichten").setView(panel).setNegativeButton("Schließen",null).create();
+        dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         pairDialog=dialog;dialog.setOnDismissListener(d->{if(pairDialog==dialog)closePairing(false);});dialog.show();
         worker.execute(()->{
             PairingServer newServer=null;
             try{
                 Inet4Address ip=localAddress();
                 if(ip==null)throw new java.io.IOException("Keine private IPv4-Adresse im WLAN/LAN gefunden. Verbinde den TV mit deinem Heimnetz.");
-                newServer=new PairingServer(ip);Bitmap bmp=qrBitmap(newServer.url());final PairingServer server=newServer;
+                newServer=new PairingServer(ip);Bitmap bmp=qrBitmap(secure?newServer.secureCode():newServer.url());final PairingServer server=newServer;
                 ui.post(()->{
                     if(pairDialog!=dialog||!dialog.isShowing()||isFinishing()){server.close();return;}
                     pairing=server;code.setImageBitmap(bmp);code.setVisibility(View.VISIBLE);
@@ -301,6 +321,7 @@ public final class MainActivity extends Activity {
     }
     private final List<Runnable> pageChecks=new ArrayList<>();
     void shell(boolean nav) {
+        if(nav)getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
         pageChecks.clear();
         stopSports();
         if(stage!=null)stage.close();
@@ -341,8 +362,9 @@ public final class MainActivity extends Activity {
         });
         profiles.show();
     }
+    SharedPreferences device(){return getSharedPreferences("device",0);}
     void showMenu() {
-        String[] options={"Weiter ansehen","Inhalte aktualisieren","Anbieter verwalten","Senderschutz · PIN","Wiedergabe","EPG-Quelle","Profil   ·   "+Profiles.current(this),"Zeitzone   ·   "+AppTime.zone().getId()};
+        String[] options={"Weiter ansehen","Inhalte aktualisieren","Anbieter verwalten","Senderschutz · PIN","Wiedergabe","EPG-Quelle","Profil   ·   "+Profiles.current(this),"Zeitzone   ·   "+AppTime.zone().getId(),"Datenschutz & Sicherheit","Anbieter wechseln","Startseite","Backup & Wiederherstellung","Updates","Serienaufnahmen"};
         new AlertDialog.Builder(this).setTitle("Einstellungen").setItems(options,(d,n)->{
             if(n==0)select("Weiter ansehen");else if(n==1&&provider!=null)load(provider,false);else if(n==2)showSetup(true);
             else if(n==3){
@@ -350,6 +372,12 @@ public final class MainActivity extends Activity {
                 locks.manage(()->{toast("Senderschutz aktualisiert");render();});
             }else if(n==4)PlayerPreferences.show(this);else if(n==5)guideSettings();
             else if(n==6)switchProfile();
+            else if(n==8)Preferences.privacy(this);
+            else if(n==9)Preferences.sources(this);
+            else if(n==10)Preferences.home(this);
+            else if(n==11)Backup.menu(this);
+            else if(n==12)Updates.menu(this);
+            else if(n==13)Recordings.rules(this);
             else if(n==7)new AlertDialog.Builder(this).setTitle("Zeitzone")
                 .setSingleChoiceItems(new String[]{"Wien / Berlin · MEZ und MESZ","Gerätezeit · "+java.time.ZoneId.systemDefault().getId()},
                     AppTime.followsDevice()?1:0,(choice,index)->{
@@ -371,11 +399,16 @@ public final class MainActivity extends Activity {
     }
     EditText field(String hint,String value,int type) {
         EditText e=new EditText(this);e.setSingleLine(true);e.setTextColor(TEXT);e.setHintTextColor(MUTED);
-        e.setHint(hint);e.setText(value);e.setInputType(type);e.setPadding(dp(16),dp(10),dp(16),dp(10));e.setBackground(focusBackground(PANEL2,14));return e;
+        e.setSaveEnabled(false);e.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);e.setHint(hint);e.setText(value);e.setInputType(type);e.setPadding(dp(16),dp(10),dp(16),dp(10));e.setBackground(focusBackground(PANEL2,14));return e;
     }
     void drawSetup(boolean editing,String a,String u,String p) {
         shell(false);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         heading(editing?"Dein IPTV-Anbieter":"Willkommen bei NightWave","Verbinde deinen eigenen IPTV-Zugang. NightWave liefert selbst keine TV-Sender, Filme oder Serien.");
+        add(body,button("Anbieter wechseln",()->Preferences.sources(this),false),-1,-2,8);
+        add(body,button("Datenschutz & Sicherheit",()->Preferences.privacy(this),false),-1,-2,8);
+        add(body,button("Updates",()->Updates.menu(this),false),-1,-2,8);
+        add(body,button("Backup & Wiederherstellung",()->Backup.menu(this),false),-1,-2,8);
         add(body,button("Mit Handy einrichten · QR-Code",()->showPairing(editing),true),-1,-2,10);
         message("Alternativ kannst du die Daten mit der Fernbedienung eingeben.");
         LinearLayout modes=horizontal();open(modes);modes.setPadding(dp(4),dp(6),dp(4),dp(6));
@@ -434,18 +467,26 @@ public final class MainActivity extends Activity {
             if(setupType==Provider.Type.XTREAM&&(Uri.parse(adr).getQuery()!=null||Uri.parse(adr).getFragment()!=null)){toast("Bitte nur die Serveradresse ohne Zugangsdaten oder URL-Parameter eingeben.");return;}
             Provider candidate=new Provider(setupType,adr,usr,pwd);
             hideKeyboard();
-            if(adr.toLowerCase(Locale.ROOT).startsWith("http://")) new AlertDialog.Builder(this).setTitle("Unverschlüsselte Verbindung").setMessage("Dieser Anbieter verwendet HTTP. Deine Zugangsdaten und Streams können unverschlüsselt übertragen werden. Trotzdem verbinden?").setNegativeButton("Abbrechen",null).setPositiveButton("Verbinden",(d,w)->load(candidate,true)).show();
-            else load(candidate,true);
+            if(provider!=null&&!sameProvider(provider,candidate)){
+                new AlertDialog.Builder(this).setTitle("Anbieter ersetzen?").setMessage("Beim Ersetzen werden auch Aufnahmen, Timer und Favoriten dieses Zugangs gelöscht. Über Anbieter wechseln kannst du einen zusätzlichen Zugang anlegen.")
+                    .setPositiveButton("Ersetzen",(d,w)->connect(candidate,adr)).setNegativeButton("Abbrechen",null).show();
+            }else connect(candidate,adr);
         },true),-1,-2,12);
         if(provider!=null) {
             add(body,button("Inhalte aktualisieren",()->load(provider,false),false),-1,-2,10);
             if(!items.isEmpty())message(catalogStatus());
             add(body,button("Zurück zur App",()->{setup=false;render();},false),-1,-2,10);
-            add(body,button("Anbieter entfernen",()->new AlertDialog.Builder(this).setTitle("Anbieter entfernen?").setMessage("Zugangsdaten, gespeicherter Katalog, Favoriten und Wiedergabefortschritt werden auf diesem Gerät gelöscht.").setNegativeButton("Abbrechen",null).setPositiveButton("Entfernen",(d,w)->{provider=null;store.clearProvider();customGuide="";cacheWorker.execute(()->catalogCache.clear());items.clear();catalog=new Content.Catalog();localSeries.clear();catalogTimestamp=0;cacheStatus="";resetNavigation();showSetup(false);}).show(),false),-1,-2,0);
+            add(body,button("Anbieter entfernen",()->new AlertDialog.Builder(this).setTitle("Anbieter entfernen?").setMessage("Auch alle Aufnahmen und Timer dieses Anbieters, Zugangsdaten, Katalog, Favoriten und Wiedergabefortschritt werden auf diesem Gerät gelöscht.").setNegativeButton("Abbrechen",null).setPositiveButton("Entfernen",(d,w)->{provider=null;Recordings.purge(this,Store.slot(this));store.clearProvider();customGuide="";CatalogCache removed=catalogCache;catalogCache=new CatalogCache(this);cacheWorker.execute(removed::clear);items.clear();catalog=new Content.Catalog();localSeries.clear();catalogTimestamp=0;cacheStatus="";resetNavigation();showSetup(false);}).show(),false),-1,-2,0);
         }
+    }
+    private void connect(Provider candidate,String adr){
+                if(adr.toLowerCase(Locale.ROOT).startsWith("http://")) new AlertDialog.Builder(this).setTitle("Unverschlüsselte Verbindung").setMessage("Dieser Anbieter verwendet HTTP. Deine Zugangsdaten und Streams können unverschlüsselt übertragen werden. HTTP für alle Anbieter auf diesem Gerät erlauben? Du kannst dies im Datenschutz wieder abschalten.").setNegativeButton("Abbrechen",null).setPositiveButton("Verbinden",(d,w)->{Preferences.http(this,true);load(candidate,true);}).show();
+            else load(candidate,true);
     }
     @Override protected void onActivityResult(int request,int result,Intent data) {
         super.onActivityResult(request,result,data);
+        if(request==Phone.PICK){if(result==RESULT_OK&&data!=null&&data.getData()!=null)Phone.read(this,data.getData());return;}
+        if(Backup.result(this,request,result,data))return;
         if(request==OPEN_M3U&&result==RESULT_OK&&data!=null&&data.getData()!=null) {
             Uri uri=data.getData();
             try {getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION);}
@@ -474,10 +515,10 @@ public final class MainActivity extends Activity {
                         }
                         if(save){
                             boolean changed=provider!=null&&!sameProvider(provider,candidate);
-                            store.saveProvider(candidate,changed);if(changed)customGuide="";
+                            store.saveProvider(candidate,changed);if(changed){CatalogCache old=catalogCache;catalogCache=new CatalogCache(this);cacheWorker.execute(old::clear);Recordings.purge(this,Store.slot(this));customGuide="";}
                         }
                         importSession=null;importTask=null;
-                        provider=candidate;catalog=result;items=prepared.items;localSeries.clear();localSeries.putAll(prepared.series);loading=false;setup=false;resetNavigation();
+                        candidate.cache=catalogCache;provider=candidate;catalog=result;items=prepared.items;localSeries.clear();localSeries.putAll(prepared.series);loading=false;setup=false;resetNavigation();
                         catalogTimestamp=System.currentTimeMillis();saveCatalog(candidate,result,catalogTimestamp);render();
                     }catch(Exception e){showSetup(provider!=null);toast("Zugang konnte nicht sicher gespeichert werden.");}
                 });
@@ -616,9 +657,10 @@ public final class MainActivity extends Activity {
                     if(Thread.currentThread().isInterrupted())return;
                     runOnUiThread(()->{
                         if(refreshFixtures!=again)return;
+                        games.sort(Comparator.comparingInt(f->(f.live?0:f.score.isEmpty()?2:4)+(favoriteTeam(f)?0:1)));
                         java.time.LocalDate today=java.time.LocalDate.now(AppTime.zone());
                         StringBuilder key=new StringBuilder(today.toString());
-                        for(Fixtures f:games)key.append('/').append(f.id).append(f.clock());
+                        for(Fixtures f:games)key.append('/').append(f.id).append(f.clock()).append(f.score);
                         if(!shown.contentEquals(key)){
                             shown=key.toString();
                             View old=panel.findFocus();
@@ -656,7 +698,7 @@ public final class MainActivity extends Activity {
         Ui.bindFocus(card,card,1.035f,2);
         card.setPadding(dp(15),dp(13),dp(15),dp(13));
         String league=(f.darts?"DARTS":"FUSSBALL")+(f.league.isEmpty()?"":"   /   "+f.league);
-        TextView header=text(league,12,accent,true);
+        TextView header=text((favoriteTeam(f)?"★  ":"")+league,12,accent,true);
         header.setSingleLine();header.setEllipsize(TextUtils.TruncateAt.END);
         add(card,header,-1,-2,10);
         LinearLayout line=horizontal(),teams=vertical();
@@ -664,19 +706,57 @@ public final class MainActivity extends Activity {
         fixtureTeam(teams,f.home,f.homeBadge,f.away.isEmpty()?2:1);
         if(!f.away.isEmpty())fixtureTeam(teams,f.away,f.awayBadge,1);
         LinearLayout date=vertical();date.setGravity(Gravity.CENTER_HORIZONTAL);
-        date.addView(text(f.day.equals(today)?"Heute":"Morgen",12,Ui.MUTED,true));
+        date.addView(text(f.score.isEmpty()?(f.day.equals(today)?"Heute":"Morgen"):f.score,12,f.live?Ui.ACCENT:Ui.MUTED,true));
         date.addView(text(f.clock(),17,Ui.TEXT,true));
-        line.addView(date,dp(80),-2);
+        line.addView(date,dp(f.score.isEmpty()?80:110),-2);
         card.addView(line);
         card.setOnClickListener(v->{
             String title=f.home+(f.away.isEmpty()?"":"  –  "+f.away);
             String timing=f.day.format(java.time.format.DateTimeFormatter.ofPattern("EEE, dd.MM.",Locale.GERMANY))
                 +(f.kickoff==null?"   ·   Uhrzeit offen":"   ·   "+f.clock()+" Uhr");
-            new AlertDialog.Builder(this).setTitle(title).setMessage(league+"\n"+timing+
-                (f.venue.isEmpty()?"":"\n"+f.venue)+"\n\nSpielplan von "+f.source()+". Übertragungen findest du im TV-Programm.")
-                .setPositiveButton("Live TV",(d,w)->select("Live-TV")).setNegativeButton("Zurück",null).show();
+            List<String> options=new ArrayList<>();
+            options.add("Übertragung im EPG suchen");
+            options.add(teamOption(f.home));if(!f.away.isEmpty())options.add(teamOption(f.away));
+            if(f.kickoff!=null&&f.kickoff.toInstant().toEpochMilli()>System.currentTimeMillis())options.add("5 Minuten vorher erinnern");
+            new AlertDialog.Builder(this).setTitle(title+"\n"+timing+" · "+f.source()+" "+f.score+(f.venue.isEmpty()?"":"\n"+f.venue))
+                .setItems(options.toArray(new String[0]),(d,n)->{
+                    if(n==0){broadcasts(f);return;}
+                    if(options.get(n).startsWith("5 ")){Reminder.set(this,title,f.kickoff.toInstant().toEpochMilli());return;}
+                    String key=Fixtures.teamKey(n==1?f.home:f.away);
+                    store.p.edit().putBoolean(key,!store.p.getBoolean(key,false)).apply();render();
+                }).setNegativeButton("Zurück",null).show();
         });
         return card;
+    }
+    private boolean favoriteTeam(Fixtures f){
+        return store.p.getBoolean(Fixtures.teamKey(f.home),false)||store.p.getBoolean(Fixtures.teamKey(f.away),false);
+    }
+    private String teamOption(String team){return team+(store.p.getBoolean(Fixtures.teamKey(team),false)?" · Entfolgen":" · Folgen");}
+    private void broadcasts(Fixtures f){
+        Provider source=provider;String url=guideUrl();List<Content> channels=kind(Content.Kind.LIVE);
+        toast("Suche im TV-Programm …");int request=generation;
+        guideWorker.submit(()->{
+            List<String> labels=new ArrayList<>();List<Runnable> actions=new ArrayList<>();
+            try{
+                Guide guide=source.schedule(url);
+                if(guide!=null)for(Content c:channels){
+                    if(locks.locked(c))continue;
+                    for(Content.Program p:guide.list(c)){
+                        if(p.end<=System.currentTimeMillis()||f.kickoff!=null&&Math.abs(p.start-f.kickoff.toInstant().toEpochMilli())>7200000)continue;
+                        String title=p.title+" "+p.description;
+                        if(!Fixtures.match(f.home,title)&&!Fixtures.match(f.away,title))continue;
+                        labels.add(c.title+" · "+Guide.label(p.start,p.end,p.title));actions.add(()->programInfo(c,p,true));
+                    }
+                    if(actions.size()>=30)break;
+                }
+            }catch(Exception ignored){}
+            ui.post(()->{
+                if(request!=generation||isDestroyed())return;
+                if(labels.isEmpty()){toast("Keine passende Übertragung im verfügbaren EPG");return;}
+                new AlertDialog.Builder(this).setTitle("Mögliche Übertragungen")
+                    .setItems(labels.toArray(new String[0]),(d,i)->actions.get(i).run()).setNegativeButton("Schließen",null).show();
+            });
+        });
     }
     private void fixtureTeam(LinearLayout into,String name,String badge,int lines){
         LinearLayout row=horizontal();
@@ -774,17 +854,17 @@ public final class MainActivity extends Activity {
         for(Content c:prog)if(c.kind==Content.Kind.MOVIE||c.kind==Content.Kind.SERIES){featured=c;break;}
         if(featured==null)featured=!movies.isEmpty()?movies.get(0):!series.isEmpty()?series.get(0):!live.isEmpty()?live.get(0):null;
         if(provider!=null){
-            fixturesRow();
-            if(!live.isEmpty())sportRow(live);
+            if(device().getBoolean("sports",false))fixturesRow();
+            if(Preferences.row(this,1)&&!live.isEmpty())sportRow(live);
         }
-        if(featured!=null)hero(featured,prog.contains(featured));
-        wideRow(body,"Weiterschauen",prog,()->select("Weiter ansehen"),"continue");
+        if(Preferences.row(this,2)&&featured!=null)hero(featured,prog.contains(featured));
+        if(Preferences.row(this,3))wideRow(body,"Weiterschauen",prog,()->select("Weiter ansehen"),"continue");
         List<Content> favLive=new ArrayList<>(),favOther=new ArrayList<>();
         for(Content c:favs)(c.kind==Content.Kind.LIVE?favLive:favOther).add(c);
-        wideRow(body,"Lieblingssender",favLive,()->select("Favoriten"),"favlive");
-        posterRow(body,"Favoriten",favOther,()->select("Favoriten"),"fav");
-        posterRow(body,"Filme",movies,()->select("Filme"),"movies");
-        posterRow(body,"Serien",series,()->select("Serien"),"series");
+        if(Preferences.row(this,4))wideRow(body,"Lieblingssender",favLive,()->select("Favoriten"),"favlive");
+        if(Preferences.row(this,4))posterRow(body,"Favoriten",favOther,()->select("Favoriten"),"fav");
+        if(Preferences.row(this,5))posterRow(body,"Filme",movies,()->select("Filme"),"movies");
+        if(Preferences.row(this,6))posterRow(body,"Serien",series,()->select("Serien"),"series");
         if(featured==null)message("Noch keine Inhalte verfügbar.");
         LinearLayout statusRow=horizontal();statusRow.setPadding(dp(6),dp(10),0,0);open(statusRow);
         cacheLabel=text(catalogStatus(),13,Ui.SUBTLE,false);
@@ -880,7 +960,8 @@ public final class MainActivity extends Activity {
             List<Content> list=groups.containsKey(category)?groups.get(category):new ArrayList<>();
             if(k==Content.Kind.MOVIE)pageTitle(category,list.size()+" Titel",back,cats,sortButton(false));
             else pageTitle(category,list.size()+" Titel",back,cats);
-            posterGrid(body,list,"cat:"+category);
+            if(list.size()>80)recyclingGrid(list,"cat:"+category);
+            else posterGrid(body,list,"cat:"+category);
         }
     }
     void renderFavorites() {
@@ -904,9 +985,36 @@ public final class MainActivity extends Activity {
         if(query.isEmpty()){message("Gib einen Suchbegriff ein.");return;}
         List<Content> live=new ArrayList<>(),other=new ArrayList<>();
         for(Content i:items)if(i.matches(query))(i.kind==Content.Kind.LIVE?live:other).add(i);
-        if(live.isEmpty()&&other.isEmpty()){message("Keine passenden Inhalte vorhanden.");return;}
+        if(provider!=null)searchGuide(query);
+        if(live.isEmpty()&&other.isEmpty()){message("Keine passenden Katalogeinträge.");return;}
         if(!other.isEmpty()){sectionTitle(body,"Filme & Serien",other.size()+" Treffer");posterGrid(body,other,"search");}
         if(!live.isEmpty()){sectionTitle(body,"Sender",live.size()+" Treffer");guideList(body,live,"searchlive");}
+    }
+    private void searchGuide(String search){
+        LinearLayout results=vertical();body.addView(results);
+        List<Content> live=kind(Content.Kind.LIVE);
+        Provider current=provider;String url=guideUrl();
+        guideWorker.submit(()->{
+            try{
+                Guide guide=current.schedule(url);if(guide==null)return;
+                List<Content> channels=new ArrayList<>();List<Content.Program> found=new ArrayList<>();
+                String needle=search.toLowerCase(Locale.ROOT);
+                outer:for(Content channel:live){
+                    if(Thread.currentThread().isInterrupted())return;
+                    for(Content.Program p:guide.list(channel))if(p.end>System.currentTimeMillis()&&p.title.toLowerCase(Locale.ROOT).contains(needle)){
+                        channels.add(channel);found.add(p);if(found.size()>=20)break outer;
+                    }
+                }
+                ui.post(()->{
+                    if(!results.isAttachedToWindow()||found.isEmpty())return;
+                    sectionTitle(results,"Im TV-Programm","Bis zu 20 Treffer");
+                    for(int i=0;i<found.size();i++){
+                        Content c=channels.get(i);Content.Program p=found.get(i);
+                        add(results,button(AppTime.clock(p.start)+"   "+p.title+"   ·   "+c.title,()->programInfo(c,p,true),false),-1,-2,8);
+                    }
+                });
+            }catch(Exception unavailable){/* Catalog search is independent of EPG availability. */}
+        });
     }
     // ---------- Sections ----------
     void pageTitle(String title,String sub,View... actions) {
@@ -1003,6 +1111,49 @@ public final class MainActivity extends Activity {
                 v.removeCallbacks(fetch);
             }
         });
+    }
+    private void recyclingGrid(List<Content> items,String section){
+        RecyclerView grid=new RecyclerView(this);
+        int width=posterW(),height=posterH();
+        int columns=Math.max(2,contentWidthDp()/(width+20));
+        grid.setLayoutManager(new GridLayoutManager(this,columns));
+        grid.setHasFixedSize(true);grid.setItemAnimator(null);
+        grid.setPadding(dp(6),dp(8),dp(6),dp(12));grid.setClipToPadding(false);
+        class Cell extends RecyclerView.ViewHolder {
+            final LinearLayout card;
+            final FrameLayout frame;
+            final ImageView cover=new ImageView(MainActivity.this);
+            final TextView label=cardTitle("",2),sub=cardSub(""),rating=text("",12,TEXT,true);
+            Cell(){
+                super(vertical());card=(LinearLayout)itemView;
+                card.setFocusable(true);card.setGravity(Gravity.CENTER_HORIZONTAL);open(card);
+                card.setPadding(0,dp(12),0,dp(12));
+                frame=artFrame(PANEL2,12);cover.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                frame.addView(cover,-1,-1);rating.setBackground(Ui.round(MainActivity.this,Ui.BADGE,8));
+                rating.setPadding(dp(6),dp(3),dp(6),dp(3));
+                frame.addView(rating,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.END));
+                card.addView(frame,dp(width),dp(height));label.setLines(2);card.addView(label,dp(width),-2);card.addView(sub,dp(width),-2);
+                Ui.bindFocus(card,frame,1.055f,dp(4));
+            }
+            void bind(Content item){
+                card.setTag(tag(section,item));card.setOnClickListener(v->showDetail(item));
+                label.setText(item.title);sub.setText(item.group);rating.setText(ratingLabel(item.rating));
+                rating.setVisibility(rating.length()==0?View.GONE:View.VISIBLE);
+                if(frame.getChildCount()>2)frame.removeViews(2,frame.getChildCount()-2);
+                progressOverlay(frame,item);
+                cover.animate().cancel();cover.setAlpha(1f);Art.load(cover,item.image,dp(width),dp(height));
+            }
+        }
+        grid.setAdapter(new RecyclerView.Adapter<Cell>(){
+            public int getItemCount(){return items.size();}
+            public Cell onCreateViewHolder(ViewGroup parent,int type){return new Cell();}
+            public void onBindViewHolder(Cell holder,int index){holder.bind(items.get(index));}
+        });
+        String previous=focusMemory.get(screen);
+        if(previous!=null&&previous.startsWith("f:"+section+":"))for(int i=0;i<items.size();i++){
+            if(previous.equals(tag(section,items.get(i)))){grid.scrollToPosition(i);break;}
+        }
+        add(body,grid,-1,Math.max(240,getResources().getConfiguration().screenHeightDp-125),0);
     }
     void posterGrid(LinearLayout into,List<Content> list,String section) {
         if(list.isEmpty()){message(into,"Keine passenden Inhalte vorhanden.");return;}
@@ -1284,6 +1435,9 @@ public final class MainActivity extends Activity {
         boolean live=i.kind==Content.Kind.LIVE;
         FrameLayout hero=new FrameLayout(this);hero.setBackground(Ui.round(this,PANEL,24));hero.setClipToOutline(true);hero.setMinimumHeight(dp(tv?300:240));
         ImageView backdrop=new ImageView(this);backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);hero.addView(backdrop,new FrameLayout.LayoutParams(-1,-1));
+        if(!live&&!getSystemService(ActivityManager.class).isLowRamDevice()){
+            backdrop.setScaleX(1.055f);backdrop.setScaleY(1.055f);backdrop.animate().scaleX(1f).scaleY(1f).setDuration(4500).start();
+        }
         if(!live){android.util.DisplayMetrics m=getResources().getDisplayMetrics();Art.load(backdrop,d.image,m.widthPixels/2,m.heightPixels/2);}
         View scrim=new View(this);scrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,new int[]{0xf4050505,0xdc050505,0x80050505}));
         hero.addView(scrim,new FrameLayout.LayoutParams(-1,-1));
@@ -1304,6 +1458,9 @@ public final class MainActivity extends Activity {
         TextView title=text(d.title,tv?32:27,TEXT,true);title.setMaxLines(2);title.setEllipsize(TextUtils.TruncateAt.END);add(info,title,-1,-2,8);
         String meta=joinMeta(i.group,d.year,ratingLabel(d.rating).isEmpty()?"":"★ "+ratingLabel(d.rating),d.duration);
         if(!meta.isEmpty())add(info,text(meta,14,MUTED,false),-1,-2,12);
+        String extra=joinMeta(d.genre,d.age.isEmpty()?"":"Freigabe "+d.age,d.director.isEmpty()?"":"Regie "+d.director);
+        if(!extra.isEmpty())add(info,text(extra,14,Ui.ACCENT,false),-1,-2,8);
+        if(!d.cast.isEmpty()){TextView cast=text(d.cast,14,MUTED,false);cast.setMaxLines(2);cast.setEllipsize(TextUtils.TruncateAt.END);add(info,cast,-1,-2,10);}
         if(!d.description.isEmpty()){TextView desc=text(d.description,15,Ui.TEXT2,false);desc.setMaxLines(6);desc.setEllipsize(TextUtils.TruncateAt.END);desc.setLineSpacing(0,1.15f);add(info,desc,-1,-2,16);}
         LinearLayout actions=horizontal();open(actions);actions.setPadding(0,dp(6),0,dp(6));
         String primary=null;
@@ -1337,6 +1494,12 @@ public final class MainActivity extends Activity {
         content.addView(info,new LinearLayout.LayoutParams(0,-2,1));
         hero.addView(content,new FrameLayout.LayoutParams(-1,-2));
         add(body,hero,-1,-2,22);
+        if(!live && d.trailer.matches("[a-zA-Z0-9_-]{11}")){
+            add(body,button("▶  Trailer auf YouTube öffnen",()->{
+                try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://www.youtube.com/watch?v="+d.trailer)));}
+                catch(Exception unavailable){toast("Kein Browser verfügbar");}
+            },false),-2,-2,12);
+        }
         if(!status.isEmpty())message(status);
         if(i.kind==Content.Kind.SERIES) {
             if(d.episodes.isEmpty()){if(status.isEmpty())message("Keine Episoden vom Anbieter verfügbar.");}
@@ -1353,6 +1516,13 @@ public final class MainActivity extends Activity {
                 if(index+1<all.size()){TextView next=button("Nächster Sender  ›",()->showDetail(all.get(index+1)),false);next.setTag("f:detail:next");beside(r,next,-2,-2);}
             }
             add(body,r,-1,-2,8);
+        }
+        if(!live&&!i.group.isEmpty()){
+            ArrayList<Content> related=new ArrayList<>();
+            for(Content other:items)if(other!=i&&other.kind==i.kind&&other.group.equals(i.group)){
+                related.add(other);if(related.size()==12)break;
+            }
+            if(!related.isEmpty())posterRow(body,"Mehr aus "+i.group,related,null,"related");
         }
         if(!focusMemory.containsKey(screen))focusMemory.put(screen,primary);
         restoreFocus();
@@ -1447,12 +1617,55 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Zurück",null)
             .setNeutralButton("Programm",(d,w)->showPrograms(item));
         if(sport && live)info.setNeutralButton("Ansehen",(d,w)->play(Collections.singletonList(item),0));
+        if(!locks.locked(item))add(card,button(store.p.contains(Recordings.rule(item,p.title))?"Serienregel beenden":"Serie aufnehmen",()->Recordings.toggle(this,item,p.title),false),-2,-2,8);
+        add(card,button("Multiview & Archiv",()->tvOptions(item),false),-2,-2,8);
         if(p.end>p.start && p.start>0)info.setPositiveButton(live?"Aufnehmen":"Aufnahme planen",
             (ok,w)->Recordings.confirm(this,item,p.title,p.start,p.end));
         AlertDialog dialog=info.show();
         dialog.getWindow().setBackgroundDrawable(Ui.round(this,Ui.SURFACE,18));
         card.setTranslationY(dp(10));card.setAlpha(0f);
         card.animate().translationY(0).alpha(1).setDuration(200).start();
+    }
+    void refreshRules(){
+        Set<String> channels=new HashSet<>();
+        for(String key:store.p.getAll().keySet())if(key.startsWith("seriesTimer.")&&key.length()==141)channels.add(key.substring(12,76));
+        if(channels.isEmpty()||provider==null)return;
+        Provider source=provider;String url=guideUrl();List<Content> all=kind(Content.Kind.LIVE);
+        guideWorker.submit(()->{
+            for(Content c:all){
+                if(Thread.currentThread().isInterrupted())return;
+                if(channels.contains(Store.hash(c.key())))try{
+                    List<Content.Program> entries=source.programs(c,url);
+                    ui.post(()->{if(!isDestroyed()&&source==provider)Recordings.scan(this,c,entries);});
+                }catch(Exception ignored){}
+            }
+        });
+    }
+    void tvOptions(Content item){
+        new AlertDialog.Builder(this).setTitle(item.title)
+            .setItems(new String[]{"Multiview · bis zu 4 Sender","Catch-up · "+(item.archiveDays>0?item.archiveDays+" Tage":"kein Archiv gemeldet"),"EPG-Quelle"},(d,n)->{
+                if(n==0){closePreview();MultiView.choose(this,kind(Content.Kind.LIVE),item);}
+                if(n==1){
+                    if(item.archiveDays==0){toast("Kein Xtream-Archiv für diesen Sender");return;}
+                    Provider current=provider;int request=generation;
+                    toast("Archiv wird geladen …");
+                    worker.submit(()->{
+                        try{
+                            List<Content.Program> archive=current.archive(item,System.currentTimeMillis());
+                            ui.post(()->{
+                                if(isDestroyed()||generation!=request)return;
+                                if(archive.isEmpty()){toast("Keine vergangenen Sendungen verfügbar");return;}
+                                String[] names=new String[archive.size()];
+                                for(int j=0;j<names.length;j++)names[j]=Recordings.time(archive.get(j).start)+"   "+archive.get(j).title;
+                                new AlertDialog.Builder(this).setTitle("Mediathek · "+item.title)
+                                    .setItems(names,(b,j)->locks.allow(item,()->play(Collections.singletonList(current.replay(item,archive.get(j))),0),()->{}))
+                                    .setNegativeButton("Zurück",null).show();
+                            });
+                        }catch(Exception unavailable){ui.post(()->toast("Archiv nicht erreichbar"));}
+                    });
+                }
+                if(n==2)guideSettings();
+            }).setNegativeButton("Zurück",null).show();
     }
     void showPrograms(Content item) {
         final int request=generation;
@@ -1472,6 +1685,7 @@ public final class MainActivity extends Activity {
                     .setNeutralButton("Jetzt aufnehmen",(d,w)->Recordings.manual(this,item))
                     .setNegativeButton("Schließen",null);
                 long now=System.currentTimeMillis();
+                Recordings.scan(this,item,entries);
                 entries.removeIf(p->p.end>0 && p.end<=now);
                 if(entries.isEmpty())list.setMessage(hint).setPositiveButton("EPG-Quelle",(d,w)->guideSettings());
                 else{
@@ -1482,6 +1696,7 @@ public final class MainActivity extends Activity {
                     }
                     list.setItems(labels,(d,n)->programInfo(item,entries.get(n)));
                 }
+                list.setPositiveButton("TV-Optionen",(d,w)->tvOptions(item));
                 list.show();
             });
         });

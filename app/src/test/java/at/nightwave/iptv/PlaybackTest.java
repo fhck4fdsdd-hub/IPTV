@@ -640,4 +640,94 @@ public class PlaybackTest {
         Content entry=M3uParser.parse(new java.io.StringReader(m3u),"").items.get(0);
         assertEquals(2640000,EpisodeMarks.durationMs(entry.duration));
     }
+
+    @Test public void migratesSeriesWithoutRetainingStreamAddresses(){
+        MainActivity a=controller.get();
+        android.content.SharedPreferences p=new Store(a).p;
+        String old="EPISODE:https://provider.invalid/account/password/stream";
+        p.edit().remove("historyV2").putString("user.other.recent_1",old).apply();
+        Store.migrate(p);Store.migrate(p);
+        assertEquals(Store.hash(old),p.getString("user.other.recent_1",""));
+        new Store(a).lastEpisode("show",old);
+        assertFalse(p.getAll().toString().contains("password"));
+    }
+    @Test public void separateSourceSlots(){
+        MainActivity a=controller.get();
+        Store first=new Store(a);first.favorite("same",true);
+        a.device().edit().putString("slot","account2").apply();
+        assertFalse(new Store(a).favorite("same"));
+        a.device().edit().remove("slot").apply();
+        assertTrue(new Store(a).favorite("same"));
+    }
+    @Test public void httpIsOptIn(){
+        MainActivity a=controller.get();
+        Preferences.http(a,false);
+        assertFalse(Network.permitted("http://example.org/a"));
+        assertTrue(Network.permitted("https://example.org/a"));
+        assertFalse(Network.permitted("file:///data/example"));
+        Preferences.http(a,true);assertTrue(Network.permitted("http://example.org/a"));
+        Preferences.http(a,false);
+    }
+    @Test public void purgeOnlyRemovesCurrentSourcesTimers()throws Exception{
+        MainActivity a=controller.get();
+        String id=java.util.UUID.randomUUID().toString(),other=java.util.UUID.randomUUID().toString();
+        Recorder.db(a).edit().putString(id,"{status:'Geplant'}").putString(other,"{slot:'account2'}").apply();
+        assertTrue(Recorder.file(a,id).createNewFile());
+        Recordings.purge(a,"nightwave");
+        assertFalse(Recorder.file(a,id).exists());assertFalse(Recorder.db(a).contains(id));assertTrue(Recorder.db(a).contains(other));
+    }
+    @Test public void backupRoundtripAndAuthentication()throws Exception{
+        char[] pass="test-password".toCharArray();
+        byte[] plain="favorite".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] data=Backup.crypt(true,pass,plain);
+        assertArrayEquals(plain,Backup.crypt(false,pass,data));
+        data[33]^=1;
+        assertThrows(java.security.GeneralSecurityException.class,()->Backup.crypt(false,pass,data));
+        assertFalse(Backup.valid(2,"provider","secret"));
+        assertFalse(Backup.valid(1,"audio",70));
+    }
+    @Test public void updatesRejectPrereleasesAndUnknownHosts()throws Exception{
+        assertTrue(Updates.newer("1.10.0","1.4.0"));assertFalse(Updates.newer("1.4.1-rc","1.4.0"));
+        assertFalse(Updates.newer("1.4.0","1.4.1"));
+        org.json.JSONObject file=new org.json.JSONObject().put("browser_download_url","https://example.org/app.apk")
+            .put("digest","sha256:"+Store.hash("apk"));
+        org.json.JSONObject release=new org.json.JSONObject().put("tag_name","v1.5.0").put("assets",new org.json.JSONArray().put(file));
+        assertThrows(java.io.IOException.class,()->Updates.asset(release,"1.5.0"));
+        file.put("browser_download_url","https://github.com/fhck4fdsdd-hub/IPTV/releases/download/v1.5.0/NightWave-IPTV-1.5.0.apk");
+        assertSame(file,Updates.asset(release,"1.5.0"));
+        release.put("prerelease",true);assertThrows(java.io.IOException.class,()->Updates.asset(release,"1.5.0"));
+    }
+    @Test public void encryptedPhoneTransfer()throws Exception{
+        try(PairingServer server=new PairingServer((java.net.Inet4Address)java.net.InetAddress.getByName("127.0.0.1"))){
+            String code=server.secureCode();
+            byte[] key=java.util.Base64.getUrlDecoder().decode(code.substring(code.indexOf('#')+1));
+            java.util.concurrent.CompletableFuture<PairingServer.Entry> entry=new java.util.concurrent.CompletableFuture<>();
+            new Thread(()->server.serve(entry::complete,()->entry.cancel(false))).start();
+            String body="mode=xtream&address=https%3A%2F%2Fexample.org&user=me&password=hello";
+            java.net.HttpURLConnection conn=(java.net.HttpURLConnection)new java.net.URL(server.url()).openConnection();
+            conn.setReadTimeout(5000);conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/octet-stream");
+            try(java.io.OutputStream out=conn.getOutputStream()){out.write(PairingServer.encrypt(key,server.url(),body.getBytes("UTF-8")));}
+            assertEquals(200,conn.getResponseCode());
+            assertEquals("hello",entry.get(5,java.util.concurrent.TimeUnit.SECONDS).password);
+            conn.disconnect();
+        }
+    }
+    @Test public void guideIndexExpiresAndRetainsProgrammes()throws Exception{
+        long now=Provider.xmlTimestamp("20261221140000 +0000");
+        String xml="<tv><programme channel='test' start='20261221135500 +0000' stop='20261221150000 +0000'><title>Match</title></programme></tv>";
+        Guide g=Guide.parse(new java.io.ByteArrayInputStream(xml.getBytes("UTF-8")),now);
+        java.io.ByteArrayOutputStream bytes=new java.io.ByteArrayOutputStream();
+        g.write(new java.io.DataOutputStream(bytes));
+        Guide cached=Guide.read(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())),now+5000);
+        Content c=new Content(Content.Kind.LIVE,"test","test","","","","test","","","","",0,0);
+        assertEquals("Match",cached.list(c).get(0).title);
+        assertThrows(java.io.IOException.class,()->Guide.read(new java.io.DataInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray())),now+1800001));
+    }
+    @Test public void liveScoreAndTeams()throws Exception{
+        String data="{events:[{id:2,date:'2026-12-21T20:00Z',status:{type:{state:'in'},displayClock:'48'},"
+            +"competitions:[{competitors:[{homeAway:'away',score:'2',team:{displayName:'Villa'}},"
+            +"{homeAway:'home',score:'1',team:{displayName:'Chelsea'}}]}]}]}";
+        Fixtures f=Fixtures.football(data,AppTime.zone()).get(0);
+        assertTrue(f.live);assertTrue(f.score.contains("1:2"));assertTrue(Fixtures.match(f.home,"FC Chelsea vs Villa"));
+    }
 }

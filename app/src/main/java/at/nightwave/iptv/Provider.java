@@ -12,6 +12,7 @@ import org.xmlpull.v1.XmlPullParser;
 
 final class Provider {
     enum Type { XTREAM, M3U_URL, M3U_FILE }
+    CatalogCache cache;
     final Type type; final String address, username, password;
     Provider(Type type,String address,String username,String password) {
         this.type=type; this.address=address.trim(); this.username=username.trim(); this.password=password;
@@ -78,7 +79,7 @@ final class Provider {
                     while(json.hasNext()){
                         String k=json.nextName();
                         android.util.JsonToken token=json.peek();
-                        if((k.equals(idKey)||k.equals("container_extension")||k.equals("cover")||k.equals("stream_icon")||k.equals("name")||k.equals("category_id")||k.equals("epg_channel_id")||k.equals("plot")||k.equals("releaseDate")||k.equals("added")||k.equals("rating_5based")||k.equals("rating")||k.equals("duration"))
+                        if((k.equals("tv_archive_duration")||k.equals("tv_archive")||k.equals(idKey)||k.equals("container_extension")||k.equals("cover")||k.equals("stream_icon")||k.equals("name")||k.equals("category_id")||k.equals("epg_channel_id")||k.equals("plot")||k.equals("releaseDate")||k.equals("added")||k.equals("rating_5based")||k.equals("rating")||k.equals("duration"))
                            &&(token==android.util.JsonToken.STRING||token==android.util.JsonToken.NUMBER))o.put(k,json.nextString());
                         else json.skipValue();
                     }
@@ -91,6 +92,8 @@ final class Provider {
                         o.put("rating",Double.toString(2*Content.ratingValue(o.get("rating_5based"))));
                     c.items.add(new Content(kind,id,o.getOrDefault("name",""),groups.get(o.getOrDefault("category_id","")),art,url,
                         o.getOrDefault("epg_channel_id",""),o.getOrDefault("plot",""),o.getOrDefault("releaseDate",""),o.getOrDefault("rating",""),o.getOrDefault("duration",""),0,0,Content.timestamp(o.get("added"))));
+                    if(kind==Content.Kind.LIVE && "1".equals(o.get("tv_archive")))
+                        c.items.get(c.items.size()-1).archiveDays=(int)Math.min(30,Content.timestamp(o.get("tv_archive_duration")));
                 }
                 json.endArray();
             }
@@ -104,6 +107,9 @@ final class Provider {
     static final class DetailsBuilder {
         final Content.Details d=new Content.Details();
         DetailsBuilder(JSONObject o,Content item) {
+            d.cast=first(str(o,"cast"),str(o,"actors"));d.genre=str(o,"genre");
+            d.age=first(str(o,"age"),str(o,"mpaa_rating"));d.director=str(o,"director");
+            d.trailer=first(str(o,"youtube_trailer"),str(o,"youtube"));
             d.title=item.title; d.image=first(str(o,"movie_image"),str(o,"cover"),item.image);
             JSONArray backdrop=o==null?null:o.optJSONArray("backdrop_path");
             if(backdrop!=null && backdrop.length()>0) d.image=first(backdrop.optString(0),d.image);
@@ -228,9 +234,15 @@ final class Provider {
             if(now<failedUntil)throw new IOException("EPG nicht erreichbar");
         }
         indexedUrl=url;snapshot=null;failedUntil=0;
+        if(cache!=null){
+            Guide saved=cache.readGuide(url,now);
+            if(saved!=null){snapshot=new Snapshot(url,saved);return saved;}
+        }
         try(InputStream input=Network.catalog(Network.open(url))){
             Guide index=Guide.parse(input,now);
-            snapshot=new Snapshot(url,index);failedUntil=0;return index;
+            snapshot=new Snapshot(url,index);
+            if(cache!=null)cache.saveGuide(url,index);
+            failedUntil=0;return index;
         }catch(Exception e){
             if(!Thread.currentThread().isInterrupted())failedUntil=now+60000;
             throw e;
@@ -239,6 +251,18 @@ final class Provider {
     private String xmlUrl(String url){
         return type==Type.XTREAM && url.isEmpty()?
             base()+"/xmltv.php?username="+Network.encode(username)+"&password="+Network.encode(password):url;
+    }
+    List<Content.Program> archive(Content channel,long now)throws Exception{
+        if(type!=Type.XTREAM||channel.archiveDays<=0)return Collections.emptyList();
+        JSONObject body=new JSONObject(Network.text(api("get_simple_data_table")+"&stream_id="+Network.encode(channel.id),6*1024*1024));
+        List<Content.Program> list=xtreamPrograms(body.getJSONArray("epg_listings"),now-channel.archiveDays*86400000L);
+        list.removeIf(p->p.start<now-channel.archiveDays*86400000L||p.end>now||p.end<=p.start);
+        Collections.reverse(list);return list;
+    }
+    Content replay(Content channel,Content.Program p){
+        String minute=java.time.Instant.ofEpochMilli(p.start).atZone(AppTime.zone()).format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd:HH-mm",Locale.ROOT));
+        String url=base()+"/timeshift/"+Network.segment(username)+"/"+Network.segment(password)+"/"+((p.end-p.start+59999)/60000)+"/"+minute+"/"+Network.segment(channel.id)+".ts";
+        return new Content(Content.Kind.MOVIE,"archive-"+channel.id+"-"+p.start,p.title,channel.title,channel.image,url,"",p.description,"","","",0,0);
     }
     Guide schedule(String url)throws Exception{
         String resolved=xmlUrl(url);

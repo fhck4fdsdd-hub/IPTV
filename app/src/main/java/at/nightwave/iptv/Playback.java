@@ -78,7 +78,11 @@ final class Playback extends FrameLayout {
             LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(-2,dp(42));
             slot.setMargins(dp(3),0,dp(3),0);dock.addView(quick,slot);
         }
-        chrome.addView(dock,new LayoutParams(-1,dp(55),Gravity.BOTTOM));
+        TextView stats=button(item().kind==Content.Kind.LIVE?"Zeitversatz":"Info",this::streamInfo);
+        stats.setTextSize(14);stats.setPadding(dp(10),0,dp(10),0);dock.addView(stats,-2,dp(42));
+        android.widget.HorizontalScrollView rail=new android.widget.HorizontalScrollView(a);
+        rail.setFillViewport(true);rail.setHorizontalScrollBarEnabled(false);rail.addView(dock);
+        chrome.addView(rail,new LayoutParams(-1,dp(55),Gravity.BOTTOM));
         View fade=new View(a);
         fade.setBackground(new android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
@@ -144,6 +148,26 @@ final class Playback extends FrameLayout {
         t.setBackground(Ui.pill(host,0x99252525,22));t.setFocusable(true);
         Ui.bindFocus(t,t,1.05f,dp(3));t.setOnClickListener(v->action.run());
         return t;
+    }
+    private void streamInfo(){
+        if(player==null)return;
+        androidx.media3.common.Format format=player.getVideoFormat();
+        String quality=format==null||format.width<=0?"Bildformat unbekannt":format.width+" × "+format.height+
+            (format.frameRate>0?String.format(java.util.Locale.GERMANY,"   ·   %.2f fps",format.frameRate):"");
+        long position=player.getCurrentPosition(),duration=player.getDuration();
+        if(player.isCurrentMediaItemLive()&&player.isCurrentMediaItemSeekable()){
+            String[] options={"30 Sekunden zurück","10 Sekunden vor","Zur Live-Position"};
+            new AlertDialog.Builder(host).setTitle(quality+" · Zeitversatz")
+                .setItems(options,(d,n)->{
+                    if(player==null)return;
+                    if(n==2){player.seekToDefaultPosition();player.play();}
+                    else player.seekTo(Math.max(0,player.getCurrentPosition()+(n==0?-30000:10000)));
+                }).setNegativeButton("Zurück",null).show();
+        }else{
+            String info=item().kind==Content.Kind.LIVE?"Kein spulbares Live-Fenster vom Anbieter.":
+                duration>position?"Voraussichtliches Ende bei normaler Geschwindigkeit · "+AppTime.clock(System.currentTimeMillis()+duration-position):"Laufzeit nicht verfügbar";
+            new AlertDialog.Builder(host).setTitle(quality).setMessage(info).setPositiveButton("OK",null).show();
+        }
     }
     void programTitle(String label){subtitle.setText("●  LIVE    "+label);}
     Content item(){return queue.get(index);}
@@ -272,8 +296,8 @@ final class Playback extends FrameLayout {
         suggestion.setVisibility(GONE);position=offset;resumePlay=play;
 
         if(player==null){
-            player=PlayerPreferences.build(host);
-            video.setPlayer(player); controls.setPlayer(player);
+            player=PlayerPreferences.build(host,item().url.startsWith("file:")?item().url:null);
+            PlayerPreferences.style(host,video);video.setPlayer(player); controls.setPlayer(player);
             player.setAudioAttributes(AudioAttributes.DEFAULT,true);
             player.setHandleAudioBecomingNoisy(true);
             player.addListener(new Player.Listener(){
@@ -477,7 +501,7 @@ final class Playback extends FrameLayout {
         choices.getListView().setSelection(index);
     }
     private void externalPlayer(){
-        if(queue==null||queue.isEmpty()||!Network.webUrl(queue.get(index).url))return;
+        if(queue==null||queue.isEmpty()||!Network.permitted(queue.get(index).url))return;
         Content item=queue.get(index);
         new AlertDialog.Builder(host).setTitle("Externen Videoplayer verwenden?")
             .setMessage("Die Stream-Adresse kann Anbieter-Zugangsdaten enthalten. Nur an eine vertrauenswürdige, auf deinem Gerät installierte Player-App weitergeben. Der Fortschritt im externen Player wird nicht in NightWave gespeichert.")

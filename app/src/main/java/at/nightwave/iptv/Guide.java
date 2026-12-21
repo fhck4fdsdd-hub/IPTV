@@ -51,6 +51,43 @@ final class Guide {
         if(times.size()<4096)times.put(key,time);
         return time;
     }
+    void write(DataOutputStream out)throws IOException{
+        out.writeLong(clock);
+        out.writeInt(aliases.size());
+        for(Map.Entry<String,String> alias:aliases.entrySet()){
+            CatalogCodec.string(out,alias.getKey());CatalogCodec.string(out,alias.getValue());
+        }
+        out.writeInt(data.size());
+        for(Map.Entry<String,List<Content.Program>> channel:data.entrySet()){
+            if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+            CatalogCodec.string(out,channel.getKey());out.writeInt(channel.getValue().size());
+            for(Content.Program p:channel.getValue()){
+                out.writeLong(p.start);out.writeLong(p.end);CatalogCodec.string(out,p.title);
+                CatalogCodec.string(out,p.description);CatalogCodec.string(out,p.category);
+            }
+        }
+    }
+    static Guide read(DataInputStream in,long now)throws IOException{
+        long age=now-in.readLong();if(age<0||age>=1800000)throw new IOException();
+        Guide guide=new Guide();guide.clock=now;
+        int aliases=in.readInt();if(aliases<0||aliases>100000)throw new IOException();
+        for(int i=0;i<aliases;i++)guide.aliases.put(CatalogCodec.string(in),CatalogCodec.string(in));
+        int channels=in.readInt(),remaining=75000;
+        if(channels<0||channels>remaining)throw new IOException();
+        for(int i=0;i<channels;i++){
+            String id=CatalogCodec.string(in);int size=in.readInt();
+            if(size<0||size>60||(remaining-=size)<0)throw new IOException();
+            List<Content.Program> list=new ArrayList<>(size);
+            for(int j=0;j<size;j++){
+                long start=in.readLong(),end=in.readLong();
+                String title=CatalogCodec.string(in),desc=CatalogCodec.string(in),category=CatalogCodec.string(in);
+                if(end>now)list.add(new Content.Program(title,start,end,desc,category));
+            }
+            if(!list.isEmpty())guide.data.put(id,list);
+        }
+        if(in.read()!=-1)throw new IOException();
+        return guide;
+    }
     static Guide parse(InputStream input,long now)throws Exception{
         Guide result=new Guide();result.clock=now;
         XmlPullParser x=Xml.newPullParser();x.setInput(input,null);

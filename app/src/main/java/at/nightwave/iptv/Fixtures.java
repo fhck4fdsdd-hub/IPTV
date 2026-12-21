@@ -17,6 +17,16 @@ final class Fixtures {
     final LocalDate day;
     final ZonedDateTime kickoff;
     final boolean darts;
+    String score="";
+    boolean live;
+    private static String score(JSONObject c){String v=field(c,"score");return v.matches("[0-9]{1,3}")?v:"";}
+    static String teamKey(String team){return "team."+Store.hash(team.toLowerCase(Locale.ROOT));}
+    static boolean match(String team,String title){
+        String lower=title.toLowerCase(Locale.ROOT);
+        for(String word:team.toLowerCase(Locale.ROOT).split("[^\\p{L}]+"))
+            if(word.length()>=4&&!Arrays.asList("city","united","club","real","sport","dynamo").contains(word)&&lower.contains(word))return true;
+        return team.length()>=3&&lower.contains(team.toLowerCase(Locale.ROOT));
+    }
     private static String field(JSONObject obj,String key){
         return obj.isNull(key)?"":obj.optString(key).trim();
     }
@@ -61,13 +71,19 @@ final class Fixtures {
         for(int i=0;i<events.length();i++)try{
             JSONObject e=events.getJSONObject(i);
             JSONObject status=e.getJSONObject("status").getJSONObject("type");
-            if(!"pre".equals(status.optString("state")) || status.optString("name").matches(".*(POSTPONED|CANCELED|TBD).*"))continue;
+            if(!status.optString("state").matches("pre|in|post") || status.optString("name").matches(".*(POSTPONED|CANCELED|TBD).*"))continue;
             JSONObject c=e.getJSONArray("competitions").getJSONObject(0);
             if(!c.optBoolean("timeValid",true))continue;
             JSONArray teams=c.getJSONArray("competitors");
             JSONObject a=teams.getJSONObject(0),b=teams.getJSONObject(1);
             boolean host="home".equals(a.optString("homeAway"));
             Fixtures f=new Fixtures(e,(host?a:b).getJSONObject("team"),(host?b:a).getJSONObject("team"),zone);
+            f.live="in".equals(status.optString("state"));
+            if(f.live||"post".equals(status.optString("state"))){
+                String left=score(host?a:b),right=score(host?b:a);
+                String clock=field(e.getJSONObject("status"),"displayClock");
+                f.score=(f.live?"LIVE "+clock:"Ende")+(!left.isEmpty()&&!right.isEmpty()?"  "+left+":"+right:"");
+            }
             if(!f.home.isEmpty()&&!f.away.isEmpty())result.add(f);
         }catch(JSONException|DateTimeException malformed){/* Skip incomplete draws. */}
         return result;
@@ -106,7 +122,7 @@ final class Fixtures {
     }
     static synchronized List<Fixtures> upcoming(ZonedDateTime now){
         long tick=android.os.SystemClock.elapsedRealtime();
-        if(tick>=expires){days.clear();expires=tick+900000;}
+        if(tick>=expires){days.clear();expires=tick+120000;}
         LocalDate today=now.toLocalDate();
         Map<String,Fixtures> unique=new LinkedHashMap<>();
         LocalDate start=today.atStartOfDay(now.getZone()).withZoneSameInstant(ZoneOffset.UTC).toLocalDate();
@@ -132,7 +148,7 @@ final class Fixtures {
         }
         for(String key:keys)for(Fixtures f:days.getOrDefault(key,Collections.emptyList())){
             if(f.day.isBefore(today)||f.day.isAfter(today.plusDays(1)))continue;
-            if(f.kickoff!=null && f.kickoff.isBefore(now))continue;
+            if(f.score.isEmpty()&&f.kickoff!=null && f.kickoff.isBefore(now))continue;
             unique.put(f.id,f);
         }
         List<Fixtures> list=new ArrayList<>(unique.values());

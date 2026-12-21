@@ -30,6 +30,24 @@ final class PairingServer implements Closeable {
         origin="http://"+address.getHostAddress()+":"+server.getLocalPort();
         path="/setup/"+token;deadline=System.nanoTime()+ttlMs*1000000L;
     }
+    private byte[] secret;
+    String secureCode(){
+        secret=new byte[32];new SecureRandom().nextBytes(secret);
+        return "NW1:"+url()+"#"+Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
+    }
+    static byte[] encrypt(byte[] key,String url,byte[] form)throws Exception{
+        javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(javax.crypto.Cipher.ENCRYPT_MODE,new javax.crypto.spec.SecretKeySpec(key,"AES"));
+        cipher.updateAAD(url.getBytes(StandardCharsets.UTF_8));
+        ByteArrayOutputStream data=new ByteArrayOutputStream();
+        data.write(cipher.getIV());data.write(cipher.doFinal(form));return data.toByteArray();
+    }
+    private byte[] decrypt(byte[] data)throws Exception{
+        javax.crypto.Cipher cipher=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(javax.crypto.Cipher.DECRYPT_MODE,new javax.crypto.spec.SecretKeySpec(secret,"AES"),new javax.crypto.spec.GCMParameterSpec(128,data,0,12));
+        cipher.updateAAD(url().getBytes(StandardCharsets.UTF_8));
+        return cipher.doFinal(data,12,data.length-12);
+    }
     String url(){return origin+path;}
     void serve(Consumer<Entry> received,Runnable expired) {
         try {
@@ -72,12 +90,12 @@ final class PairingServer implements Closeable {
         // Reject unrelated hostnames, cross-origin submissions, and guessed/nonmatching session URLs.
         String host=origin.substring(7);
         if(!host.equalsIgnoreCase(headers.get("host"))||!path.equals(parts[1])){reply(s,404,"text/plain","Not found");return null;}
-        if("GET".equals(parts[0])) {reply(s,200,"text/html; charset=utf-8",form(""));return null;}
+        if(secret==null && "GET".equals(parts[0])) {reply(s,200,"text/html; charset=utf-8",form(""));return null;}
         if(!"POST".equals(parts[0])) {reply(s,405,"text/plain","Method not allowed");return null;}
         String requestOrigin=headers.get("origin");
         if(requestOrigin!=null&&!origin.equals(requestOrigin)){reply(s,403,"text/plain","Forbidden");return null;}
         String contentType=headers.getOrDefault("content-type","");
-        if(headers.containsKey("transfer-encoding")||!contentType.toLowerCase(Locale.ROOT).startsWith("application/x-www-form-urlencoded")){reply(s,400,"text/plain","Invalid form");return null;}
+        if(headers.containsKey("transfer-encoding")||!contentType.toLowerCase(Locale.ROOT).startsWith(secret==null?"application/x-www-form-urlencoded":"application/octet-stream")){reply(s,400,"text/plain","Invalid form");return null;}
         int length;
         try{length=Integer.parseInt(headers.getOrDefault("content-length","-1"));}catch(NumberFormatException e){length=-1;}
         if(length<1||length>MAX_FORM){reply(s,413,"text/plain","Form too large");return null;}
@@ -86,6 +104,7 @@ final class PairingServer implements Closeable {
         if(System.nanoTime()>=deadline){reply(s,410,"text/plain","Expired");return null;}
         Entry entry;
         try{
+            if(secret!=null)data=decrypt(data);
             Map<String,String> values=new HashMap<>();
             for(String field:new String(data,StandardCharsets.UTF_8).split("&")){
                 int eq=field.indexOf('=');if(eq<0)continue;

@@ -25,6 +25,13 @@ final class Network {
         try { return URLEncoder.encode(v,"UTF-8"); } catch(Exception e) { throw new IllegalArgumentException(e); }
     }
     static String segment(String v) { return encode(v).replace("+","%20"); }
+    static volatile boolean allowHttp;
+    static boolean permitted(String url){
+        if(!webUrl(url))return false;
+        String host=URI.create(url).getHost();
+        return allowHttp || url.regionMatches(true,0,"https://",0,8) ||
+            "127.0.0.1".equals(host) || "[::1]".equals(host);
+    }
     static boolean webUrl(String value) {
         try { URI u=URI.create(value); return ("https".equalsIgnoreCase(u.getScheme())||"http".equalsIgnoreCase(u.getScheme())) && u.getHost()!=null && u.getUserInfo()==null; }
         catch(Exception e) { return false; }
@@ -118,6 +125,7 @@ final class Network {
         String current=address;
         for(int redirects=0;redirects<=5;redirects++){
             if(session!=null)session.check();
+            if(!permitted(current))throw new Failure("HTTPS","HTTP ist gesperrt. Prüfe die Adresse oder öffne Datenschutz & Sicherheit.",false,null);
             final AtomicReference<String> stage=new AtomicReference<>("connect");
             OkHttpClient client=HTTP.newBuilder()
                 .connectTimeout(session==null?15000:session.connectMs,TimeUnit.MILLISECONDS)

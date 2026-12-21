@@ -16,11 +16,22 @@ final class Store {
     final SharedPreferences p;
     private final String scope;
     Store(Context c) {
-        p=c.getSharedPreferences("nightwave",Context.MODE_PRIVATE);
+        p=c.getSharedPreferences(slot(c),Context.MODE_PRIVATE);
+        migrate(p);
         String id=c.getSharedPreferences("profiles",0).getString("active","main");
         scope=id.equals("main")?"":"user."+id+".";
     }
-    private SecretKey key() throws Exception {
+    static String slot(Context c){return c.getSharedPreferences("device",0).getString("slot","nightwave");}
+    static void migrate(SharedPreferences preferences){
+        if(preferences.getBoolean("historyV2",false))return;
+        SharedPreferences.Editor change=preferences.edit();
+        preferences.getAll().forEach((name,value)->{
+            if((name.startsWith("recent_")||name.contains(".recent_")) && value instanceof String)
+                change.putString(name,hash((String)value));
+        });
+        change.putBoolean("historyV2",true).apply();
+    }
+    private static synchronized SecretKey key() throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null);
         if(ks.containsAlias(ALIAS)) return (SecretKey)ks.getKey(ALIAS,null);
         KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
@@ -45,6 +56,7 @@ final class Store {
         String sealed=seal(provider.json().toString());
         SharedPreferences.Editor editor=p.edit();
         if(reset) editor.clear();
+        editor.putBoolean("historyV2",true);
         if(!editor.putString("provider",sealed).commit()) throw new IllegalStateException("Zugang konnte nicht gespeichert werden.");
     }
     Provider provider() {
@@ -65,7 +77,7 @@ final class Store {
     boolean seriesProgress(String id) { return p.getBoolean(key("series_",id),false); }
     void seriesProgress(String id,boolean yes) { p.edit().putBoolean(key("series_",id),yes).apply(); }
     void lastEpisode(String series,String episode){
-        p.edit().putString(key("recent_",series),episode).apply();
+        p.edit().putString(key("recent_",series),hash(episode)).apply();
     }
     int resumeEpisode(String series,java.util.List<Content> episodes){
         String last=p.getString(key("recent_",series),"");
@@ -73,7 +85,7 @@ final class Store {
         for(int i=0;i<episodes.size();i++){
             String id=episodes.get(i).key();
             if(position(id)>0){
-                if(id.equals(last))return i;
+                if(hash(id).equals(last))return i;
                 if(fallback<0)fallback=i;
             }
         }

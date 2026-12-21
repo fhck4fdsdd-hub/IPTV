@@ -1,3 +1,11 @@
+# NightWave IPTV 1.4.0
+
+- HTTPS-Voreinstellung, verschlüsselte Android-Kopplung, Verlaufsmigration, Datenschutzmenü, passwortgeschütztes Backup und signaturgeprüfte Updates.
+- Anbieterplätze, wählbare Startbereiche, zusätzliche Details und Trailer bei verfügbaren Metadaten, Untertitelstile und Wiedergabeinformationen.
+- Verschlüsselter EPG-Index, Programmsuche, wiederverwendbare Poster in großen Kategorien, R8 und Ressourcenoptimierung.
+- Multiview, Zeitversatz für spulbare Streams, Xtream-Archiv und Serienregeln.
+- Optionaler Online-Sportkalender mit Fußballständen, Favoriten, Erinnerungen und Senderzuordnung.
+
 # NightWave IPTV 1.0.2
 
 - Auf Fernsehern verwenden App-Symbol, rundes Symbol und Banner dieselbe 16:9-Kachel mit deckend schwarzem Hintergrund. Die Darstellung der Fläche außerhalb des Bildes bestimmt der Launcher.

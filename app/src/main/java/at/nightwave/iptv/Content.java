@@ -10,6 +10,7 @@ final class Content {
     final String id, title, group, image, url, epgId, description;
     final String year, rating, duration;
     final long added;
+    int archiveDays;
     long creditsMs,openingMs,openingEndMs,providerDurationMs;
     final double score;
     static long timestamp(String value){
@@ -48,6 +49,7 @@ final class Content {
     }
     static final class Details {
         String title="", image="", description="", year="", rating="", duration="";
+        String cast="",genre="",age="",trailer="",director="";
         final List<Content> episodes=new ArrayList<>();
     }
     static final class Program {

@@ -14,9 +14,21 @@ final class PlayerPreferences {
     private static final String[] CAPTIONS={"Automatisch","Deutsch","Englisch","Französisch","Italienisch","Spanisch","Türkisch","Aus"};
     private static SharedPreferences prefs(Context context){return context.getSharedPreferences("video",0);}
     static boolean autoNext(Context context){return prefs(context).getBoolean("autoNext",true);}
-    static ExoPlayer build(Activity host){
+    static ExoPlayer build(Activity host){return build(host,null);}
+    static ExoPlayer build(Activity host,String localRecording){
         SharedPreferences p=prefs(host);
-        ExoPlayer.Builder builder=new ExoPlayer.Builder(host);
+        androidx.media3.datasource.DataSource.Factory sources=new androidx.media3.datasource.ResolvingDataSource.Factory(
+            new androidx.media3.datasource.DefaultDataSource.Factory(host),spec->{
+                String url=spec.uri.toString();
+                if(Network.permitted(url))return spec;
+                if(url.equals(localRecording)&&"file".equals(spec.uri.getScheme()) && spec.uri.getPath()!=null){
+                    java.io.File file=new java.io.File(spec.uri.getPath()).getCanonicalFile();
+                    if(host.getFilesDir().getCanonicalFile().equals(file.getParentFile()) && file.getName().endsWith(".ts"))return spec;
+                }
+                throw new java.io.IOException("Quelle gesperrt");
+            });
+        ExoPlayer.Builder builder=new ExoPlayer.Builder(host)
+            .setMediaSourceFactory(new androidx.media3.exoplayer.source.DefaultMediaSourceFactory(sources));
         int profile=p.getInt("buffer",0);
         if(profile!=0){
             boolean fast=profile==1;
@@ -33,17 +45,27 @@ final class PlayerPreferences {
         result.setTrackSelectionParameters(params.build());
         return result;
     }
+    static void style(Context c,androidx.media3.ui.PlayerView view){
+        androidx.media3.ui.SubtitleView subs=view.getSubtitleView();
+        if(subs==null)return;
+        SharedPreferences p=prefs(c);
+        subs.setFractionalTextSize(new float[]{.0533f,.042f,.069f}[p.getInt("size",0)]);
+        int color=new int[]{0xffffffff,0xffffed8c,0xff9affdf}[p.getInt("color",0)];
+        subs.setApplyEmbeddedStyles(false);
+        subs.setStyle(new androidx.media3.ui.CaptionStyleCompat(color,0x99000000,0,
+            androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE,0xff000000,null));
+    }
     static void show(Activity host){
         SharedPreferences p=prefs(host);
-        String[] keys={"buffer","audio","captions"};
-        String[] titles={"Pufferprofil","Bevorzugte Audiosprache","Untertitel"};
-        String[][] options={BUFFER,LANGUAGE,CAPTIONS};
-        String[] rows=new String[4];
-        for(int i=0;i<3;i++)rows[i]=titles[i]+"  ·  "+options[i][p.getInt(keys[i],0)];
-        rows[3]="Nächste Folge automatisch  ·  "+(autoNext(host)?"Ein":"Aus");
+        String[] keys={"buffer","audio","captions","size","color"};
+        String[] titles={"Pufferprofil","Bevorzugte Audiosprache","Untertitel","Schriftgröße","Schriftfarbe"};
+        String[][] options={BUFFER,LANGUAGE,CAPTIONS,{"Normal","Klein","Groß"},{"Weiß","Gelb","Mint"}};
+        String[] rows=new String[6];
+        for(int i=0;i<5;i++)rows[i]=titles[i]+"  ·  "+options[i][p.getInt(keys[i],0)];
+        rows[5]="Nächste Folge automatisch  ·  "+(autoNext(host)?"Ein":"Aus");
         new AlertDialog.Builder(host).setTitle("Wiedergabe ab dem nächsten Start")
             .setItems(rows,(dialog,n)->{
-                if(n==3){p.edit().putBoolean("autoNext",!autoNext(host)).apply();show(host);return;}
+                if(n==5){p.edit().putBoolean("autoNext",!autoNext(host)).apply();show(host);return;}
                 new AlertDialog.Builder(host).setTitle(titles[n])
                     .setSingleChoiceItems(options[n],p.getInt(keys[n],0),(d,i)->{
                         p.edit().putInt(keys[n],i).apply();d.dismiss();show(host);

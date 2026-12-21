@@ -9,6 +9,16 @@ import org.json.JSONObject;
 import java.util.*;
 
 final class Recordings {
+    static void purge(Context context,String slot){
+        AlarmManager alarms=context.getSystemService(AlarmManager.class);
+        for(String id:Recorder.db(context).getAll().keySet()){
+            if(!slot.equals(Recorder.read(context,id).optString("slot","nightwave")))continue;
+            alarms.cancel(Recorder.alarm(context,id));
+            if(id.equals(Recorder.active))context.stopService(new Intent(context,Recorder.class));
+            Recorder.db(context).edit().remove(id).apply();
+            Recorder.file(context,id).delete();
+        }
+    }
     static String time(long millis){return AppTime.format(AppTime.RECORDING,millis);}
     static void manual(MainActivity a,Content item){
         new AlertDialog.Builder(a).setTitle("Jetzt aufnehmen · "+item.title)
@@ -28,8 +38,44 @@ final class Recordings {
                 ()->save(a,item,title,start,end),()->{})).setNegativeButton("Abbrechen",null).show();
     }
     private static void save(MainActivity a,Content item,String title,long start,long end){
+        save(a,item,title,start,end,false);
+    }
+    static String rule(Content c,String title){return "seriesTimer."+Store.hash(c.key())+"."+Store.hash(title.toLowerCase(Locale.ROOT));}
+    static void toggle(MainActivity a,Content c,String title){
+        Store store=new Store(a);String key=rule(c,title);
+        boolean remove=store.p.contains(key);
+        new AlertDialog.Builder(a).setTitle(title)
+            .setMessage(remove?"Automatische Planung beenden? Bereits geplante Timer bleiben erhalten.":"Alle künftigen Sendungen mit genau diesem Titel auf "+c.title+" aufnehmen, auch Wiederholungen? NightWave prüft das EPG beim Start und beim Öffnen des Programms. Bei Konflikten bleibt der erste Timer bestehen.")
+            .setPositiveButton(remove?"Beenden":"Aktivieren",(d,w)->a.locks.allow(c,()->{
+                if(remove){store.p.edit().remove(key).apply();a.toast("Serienregel entfernt");return;}
+                if(Build.VERSION.SDK_INT>=31&&!a.getSystemService(AlarmManager.class).canScheduleExactAlarms()){
+                    a.toast("Bitte zuerst Alarme und Erinnerungen erlauben");
+                    try{a.startActivity(new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+a.getPackageName())));}catch(Exception ignored){}
+                    return;
+                }
+                store.p.edit().putString(key,c.title+" · "+title).apply();a.toast("Serienregel aktiv");
+                a.refreshRules();
+            },()->{})).setNegativeButton("Zurück",null).show();
+    }
+    static void scan(MainActivity a,Content c,List<Content.Program> list){
+        Store s=new Store(a);long now=System.currentTimeMillis();
+        for(Content.Program p:list)if(p.start>now&&p.end>p.start&&p.end-p.start<=Recorder.MAX&&s.p.contains(rule(c,p.title))
+            && !a.locks.locked(c)&&!Recorder.overlaps(a,p.start,p.end))save(a,c,p.title,p.start,p.end,true);
+    }
+    static void rules(MainActivity a){
+        Store store=new Store(a);List<String> keys=new ArrayList<>(),labels=new ArrayList<>();
+        store.p.getAll().forEach((key,value)->{if(key.startsWith("seriesTimer.")){keys.add(key);labels.add(value.toString());}});
+        if(keys.isEmpty()){a.toast("Serienregeln im EPG bei einer Sendung aktivieren");return;}
+        new AlertDialog.Builder(a).setTitle("Serienregel beenden")
+            .setItems(labels.toArray(new String[0]),(d,n)->new AlertDialog.Builder(a).setTitle(labels.get(n))
+                .setMessage("Regel löschen? Bestehende Timer bleiben erhalten.")
+                .setPositiveButton("Löschen",(b,w)->store.p.edit().remove(keys.get(n)).apply()).setNegativeButton("Zurück",null).show())
+            .setNegativeButton("Zurück",null).show();
+    }
+    private static void save(MainActivity a,Content item,String title,long start,long end,boolean automatic){
         AlarmManager alarms=a.getSystemService(AlarmManager.class);
         if(start>System.currentTimeMillis() && Build.VERSION.SDK_INT>=31 && !alarms.canScheduleExactAlarms()){
+            if(automatic)return;
             new AlertDialog.Builder(a).setTitle("Alarme und Erinnerungen")
                 .setMessage("Für einen pünktlichen Start benötigt NightWave diese Freigabe. Danach bitte die Sendung erneut auswählen.")
                 .setPositiveButton("Einstellungen",(d,w)->{
@@ -42,11 +88,11 @@ final class Recordings {
         try{
             String source=new Store(a).seal(new JSONObject().put("url",item.url).put("id",item.id).put("group",item.group).toString());
             JSONObject job=new JSONObject().put("title",title).put("channel",item.title).put("start",start)
-                .put("end",end).put("status",Recorder.PLAN).put("source",source);
+                .put("end",end).put("slot",Store.slot(a)).put("status",Recorder.PLAN).put("source",source);
             Recorder.db(a).edit().putString(id,job.toString()).apply();
             if(start>System.currentTimeMillis()){
                 alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,start,Recorder.alarm(a,id));
-                a.toast("Aufnahme geplant · "+time(start));
+                if(!automatic)a.toast("Aufnahme geplant · "+time(start));
             }else{
                 a.closePreview();a.startForegroundService(Recorder.intent(a,id));a.toast("Aufnahme startet");
             }
@@ -54,6 +100,7 @@ final class Recordings {
     }
     static void library(MainActivity a){
         List<String> ids=new ArrayList<>(Recorder.db(a).getAll().keySet());
+        ids.removeIf(id->!Store.slot(a).equals(Recorder.read(a,id).optString("slot","nightwave")));
         ids.sort(Comparator.comparingLong((String id)->Recorder.read(a,id).optLong("start")).reversed());
         if(ids.isEmpty()){a.toast("Keine Aufnahmen. Öffne EPG neben einem Sender.");return;}
         String[] labels=new String[ids.size()];

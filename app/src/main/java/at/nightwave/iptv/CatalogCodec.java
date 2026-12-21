@@ -32,14 +32,14 @@ final class CatalogCodec {
             out.writeLong(timestamp);string(out,catalog.epgUrl);
             int warnings=Math.min(catalog.warnings.size(),100);out.writeInt(warnings);
             for(int i=0;i<warnings;i++)string(out,catalog.warnings.get(i));
-            out.writeInt(-2); // Extended records include provider timestamps.
+            out.writeInt(-3); // Extended records include provider timestamps.
             out.writeInt(catalog.items.size());
             for(Content c:catalog.items){
                 if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("cancelled");
                 out.writeByte(c.kind.ordinal());
                 string(out,c.id);string(out,c.title);string(out,c.group);string(out,c.image);string(out,c.url);string(out,c.epgId);
                 string(out,c.description);string(out,c.year);string(out,c.rating);string(out,c.duration);
-                out.writeInt(c.season);out.writeInt(c.episode);out.writeLong(c.added);
+                out.writeInt(c.season);out.writeInt(c.episode);out.writeLong(c.added);out.writeInt(c.archiveDays);
             }
         }
         chunks.finish();raw.flush();
@@ -54,7 +54,7 @@ final class CatalogCodec {
             stamp=in.readLong();if(stamp<0||stamp>System.currentTimeMillis()+86400000L)throw new IOException("Invalid cache timestamp");
             c.epgUrl=string(in);int warnings=in.readInt();if(warnings<0||warnings>100)throw new IOException("Invalid warnings");
             for(int i=0;i<warnings;i++)c.warnings.add(string(in));
-            int count=in.readInt();boolean extended=count==-2;
+            int count=in.readInt();boolean archive=count==-3,extended=archive||count==-2;
             if(extended)count=in.readInt();
             if(count<=0||count>MAX_ENTRIES||count>maxEntries)throw new IOException("Cache exceeds device catalog capacity");
             for(int i=0;i<count;i++){
@@ -64,17 +64,18 @@ final class CatalogCodec {
                 String id=string(in),title=string(in),group=string(in),art=string(in),url=string(in),epg=string(in);
                 String desc=string(in),year=string(in),rating=string(in),duration=string(in);
                 c.items.add(new Content(Content.Kind.values()[kind],id,title,group,art,url,epg,desc,year,rating,duration,in.readInt(),in.readInt(),extended?in.readLong():0));
+                if(archive)c.items.get(i).archiveDays=in.readInt();
             }
             if(in.read()!=-1)throw new IOException("Trailing catalog data");
             chunks.verifyEnd();
         }
         return new Snapshot(c,stamp);
     }
-    private static void string(DataOutputStream out,String s)throws IOException{
+    static void string(DataOutputStream out,String s)throws IOException{
         byte[] b=s.getBytes(StandardCharsets.UTF_8);if(b.length>MAX_STRING)throw new IOException("Cache field too long");
         out.writeInt(b.length);out.write(b);
     }
-    private static String string(DataInputStream in)throws IOException{
+    static String string(DataInputStream in)throws IOException{
         int len=in.readInt();if(len<0||len>MAX_STRING)throw new IOException("Invalid cache field");
         byte[] b=new byte[len];in.readFully(b);return new String(b,StandardCharsets.UTF_8);
     }

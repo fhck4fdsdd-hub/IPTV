@@ -13,8 +13,8 @@ final class CatalogCache {
     private static final String ALIAS="NightWaveCatalogKeyV1";
     private static final Object LOCK=new Object();
     private final AtomicFile file;
-    CatalogCache(Context context){file=new AtomicFile(new File(context.getNoBackupFilesDir(),"nightwave-catalog-v1.bin"));}
-    private SecretKey key()throws Exception{
+    CatalogCache(Context context){file=new AtomicFile(new File(context.getNoBackupFilesDir(),Store.slot(context)+"-catalog-v1.bin"));}
+    private static synchronized SecretKey key()throws Exception{
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore");ks.load(null);
         if(ks.containsAlias(ALIAS))return (SecretKey)ks.getKey(ALIAS,null);
         KeyGenerator kg=KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES,"AndroidKeyStore");
@@ -36,5 +36,32 @@ final class CatalogCache {
             buffered.flush();file.finishWrite(out);
         }catch(Exception e){file.failWrite(out);throw e;}
     }}
-    void clear(){synchronized(LOCK){file.delete();}}
+    private AtomicFile guideFile(){return new AtomicFile(new File(file.getBaseFile()+".guide"));}
+    private byte[] epgBinding(String url)throws Exception{return CatalogCodec.binding("guide1",url,"","");}
+    Guide readGuide(String url,long now){
+        synchronized(LOCK){
+            try(InputStream raw=new BufferedInputStream(guideFile().openRead())){
+                CatalogCodec.ChunksIn chunks=new CatalogCodec.ChunksIn(raw,key(),epgBinding(url));
+                try(DataInputStream in=new DataInputStream(new java.util.zip.GZIPInputStream(chunks,32768))){
+                    Guide guide=Guide.read(in,now);chunks.verifyEnd();return guide;
+                }
+            }catch(Exception missing){return null;}
+        }
+    }
+    private boolean removed;
+    void saveGuide(String url,Guide guide){
+        synchronized(LOCK){
+            if(removed)return;
+            AtomicFile dest=guideFile();FileOutputStream stream=null;
+            try{
+                stream=dest.startWrite();
+                CatalogCodec.ChunksOut chunks=new CatalogCodec.ChunksOut(stream,key(),epgBinding(url));
+                try(DataOutputStream out=new DataOutputStream(new java.util.zip.GZIPOutputStream(chunks,32768))){
+                    guide.write(out);
+                }
+                dest.finishWrite(stream);
+            }catch(Exception failure){if(stream!=null)dest.failWrite(stream);}
+        }
+    }
+    void clear(){synchronized(LOCK){removed=true;file.delete();guideFile().delete();}}
 }

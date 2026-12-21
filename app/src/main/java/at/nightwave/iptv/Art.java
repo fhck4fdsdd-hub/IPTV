@@ -26,7 +26,7 @@ final class Art {
         @Override protected int sizeOf(String key,Bitmap b){return b.getByteCount();}
     };
     // Requests already in flight; accessed on the UI thread only.
-    private static final Map<String,List<ImageView>> pending=new HashMap<>();
+    private static final Map<String,List<ImageView>> pending=new java.util.concurrent.ConcurrentHashMap<>();
     private Art(){}
     static int cacheBytes(){
         long max=Runtime.getRuntime().maxMemory();
@@ -54,15 +54,30 @@ final class Art {
         if(hit!=null){v.setAlpha(1f);v.setImageBitmap(hit);return;}
         List<ImageView> waiting=pending.get(key);
         if(waiting!=null){if(!waiting.contains(v))waiting.add(v);return;}
-        waiting=new ArrayList<>();waiting.add(v);pending.put(key,waiting);
+        waiting=new java.util.concurrent.CopyOnWriteArrayList<>();waiting.add(v);pending.put(key,waiting);
         File dir=new File(v.getContext().getCacheDir(),"art-v1");
+        v.addOnAttachStateChangeListener(new android.view.View.OnAttachStateChangeListener(){
+            public void onViewAttachedToWindow(android.view.View view){}
+            public void onViewDetachedFromWindow(android.view.View view){
+                view.removeOnAttachStateChangeListener(this);
+                List<ImageView> current=pending.get(key);
+                if(current!=null)current.remove(v);
+                if(url.equals(v.getTag()))load(v,url,w,h);
+            }
+        });
         worker.execute(()->{
             Bitmap img=null;
-            try{img=decode(bytes(dir,url),w,h);}catch(Exception|OutOfMemoryError ignored){}
+            boolean skipped=pending.get(key).isEmpty();
+            try{if(!skipped)img=decode(bytes(dir,url),w,h);}catch(Exception|OutOfMemoryError ignored){}
             final Bitmap result=img;
             ui.post(()->{
                 List<ImageView> views=pending.remove(key);
-                if(result==null||views==null)return;
+                if(views==null)return;
+                if(skipped){
+                    for(ImageView view:views)if(view.isAttachedToWindow()&&url.equals(view.getTag()))load(view,url,w,h);
+                    return;
+                }
+                if(result==null)return;
                 cache.put(key,result);
                 for(ImageView iv:views)if(url.equals(iv.getTag())){
                     iv.setImageBitmap(result);iv.setAlpha(0f);iv.animate().alpha(1f).setDuration(100).start();
@@ -123,6 +138,7 @@ final class Art {
         if(o.outWidth<=0||o.outHeight<=0)return null;
         int sample=1;
         while(o.outWidth/(sample*2)>=w&&o.outHeight/(sample*2)>=h)sample*=2;
+        while((long)(o.outWidth/sample)*(o.outHeight/sample)>4000000L)sample*=2;
         o.inJustDecodeBounds=false;o.inSampleSize=sample;
         Bitmap img=BitmapFactory.decodeByteArray(b,0,b.length,o);
         if(img==null)return null;
