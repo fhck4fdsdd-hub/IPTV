@@ -6,15 +6,12 @@ import android.text.TextUtils;
 import android.view.*;
 import android.widget.*;
 import java.util.*;
-import java.text.SimpleDateFormat;
 
 /** A single time window shared by the ruler and all visible channels. */
 final class Timeline {
     static final long HALF=1800000L;
     private static final int[] TONES={0xff283532,0xff262627,0xff39312c,0xff29272e,0xff313336,0xff202724};
     private final MainActivity host;
-    private final SimpleDateFormat hour=new SimpleDateFormat("HH:mm",Locale.GERMANY);
-    private final SimpleDateFormat day=new SimpleDateFormat("EEE dd.MM.",Locale.GERMANY);
     private final Set<Strip> visible=new HashSet<>();
     private long now=System.currentTimeMillis(),origin;
     private Content.Program selection;
@@ -55,12 +52,12 @@ final class Timeline {
                 int width=getWidth()-dp(20),start=left(width);
                 float unit=step(width-start);
                 paint.setTextSize(dp(13));paint.setFakeBoldText(true);paint.setColor(Ui.ACCENT);
-                c.drawText(day.format(new Date(origin)),dp(12),dp(21),paint);
+                c.drawText(AppTime.format(AppTime.DAY,origin),dp(12),dp(21),paint);
                 paint.setFakeBoldText(false);
                 for(int n=0;n<6 && start+n*unit<width-1;n++){
                     long time=origin+n*HALF;
                     paint.setColor(time<=now && now<time+HALF?Ui.ACCENT:Ui.TEXT2);
-                    c.drawText(hour.format(new Date(time)),dp(17)+start+n*unit,dp(21),paint);
+                    c.drawText(AppTime.clock(time),dp(17)+start+n*unit,dp(21),paint);
                 }
             }
         };
@@ -175,7 +172,7 @@ final class Timeline {
                 paint.setColor(focus?Ui.ACCENT:TONES[Math.floorMod(owner.item.title.hashCode()+n,TONES.length)]);
                 c.drawRoundRect(x,0,end,h,r,r,paint);drawn=true;
                 float room=end-x-dp(18);
-                String at=hour.format(new Date(p.start));
+                String at=AppTime.clock(p.start);
                 label(c,at+(p.current(now)?"  ·  LIVE":""),x+dp(9),h*.36f,room,12,focus?Ui.ON_ACCENT:Ui.TEXT2,false);
                 label(c,p.title,x+dp(9),h*.76f,room,15,focus?Ui.ON_ACCENT:Ui.TEXT,true);
                 if(p.current(now) && end-x>dp(12)){

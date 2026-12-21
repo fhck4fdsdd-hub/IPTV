@@ -5,6 +5,7 @@ import androidx.media3.extractor.metadata.id3.*;
 import org.json.JSONObject;
 import java.util.Locale;
 
+@androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
 final class EpisodeMarks {
     long credits,from,to;
 

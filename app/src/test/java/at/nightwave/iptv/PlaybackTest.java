@@ -148,6 +148,27 @@ public class PlaybackTest {
         assertEquals("Sport",g.list(live("News")).get(0).category);
         assertEquals("",g.lookup(film("Other","",0)));
     }
+    @Test public void centralEuropeanTimeEvenWithUtcDevice() throws Exception {
+        java.util.TimeZone original=java.util.TimeZone.getDefault();
+        try{
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"));
+            AppTime.useDevice(controller.get(),false);
+            long winter=Provider.xmlTimestamp("20261221140000 +0000");
+            assertEquals("15:00",AppTime.clock(winter));
+            assertEquals("16:00",AppTime.clock(Provider.xmlTimestamp("20260721140000 +0000")));
+            assertEquals("15:00",AppTime.clock(Provider.xmlTimestamp("20261221150000 +0100")));
+            assertTrue(Recordings.time(winter).endsWith("15:00"));
+            assertEquals("15:00 – 16:00   Spiel",Guide.label(winter,winter+3600000,"Spiel"));
+            String game="{events:[{idEvent:1,strSport:'Soccer',strEvent:'A vs B',dateEvent:'2026-12-21',strTime:'14:00:00'}]}";
+            assertEquals("15:00",Fixtures.parse(game,AppTime.zone()).get(0).clock());
+            assertEquals("01:59",AppTime.clock(Provider.xmlTimestamp("20260329005900 +0000")));
+            assertEquals("03:00",AppTime.clock(Provider.xmlTimestamp("20260329010000 +0000")));
+            AppTime.useDevice(controller.get(),true);
+            assertEquals("14:00",AppTime.clock(winter));
+        }finally{
+            java.util.TimeZone.setDefault(original);AppTime.useDevice(controller.get(),false);
+        }
+    }
     @Test public void onlineScheduleHandlesLocalDatesAndMissingTimes() throws Exception {
         String data="{events:[{idEvent:1,strSport:'Soccer',strHomeTeam:'Team A',strAwayTeam:'Team B',dateEvent:'2026-12-21',strTime:'23:30:00'},"
             +"{idEvent:2,strSport:'Darts',strEvent:'PDC',dateEvent:'2026-12-21',strTime:'00:00:00'},"

@@ -14,6 +14,7 @@ import androidx.media3.ui.PlayerView;
 import java.util.List;
 
 /** One attached video surface per session. Resizing never replaces the media item. */
+@androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
 final class Playback extends FrameLayout {
     enum State { IDLE, LOADING, PREVIEW, FULLSCREEN, PAUSED, ERROR }
     private final Activity host;

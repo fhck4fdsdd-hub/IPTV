@@ -4,7 +4,7 @@ import android.util.Xml;
 import org.xmlpull.v1.XmlPullParser;
 import java.io.*;
 import java.util.*;
-import java.text.SimpleDateFormat;
+import java.util.regex.Pattern;
 
 /** Rolling XMLTV index. Keep only the next day and cap the number of records. */
 final class Guide {
@@ -12,9 +12,12 @@ final class Guide {
     private final Map<String,String> aliases=new HashMap<>();
     private long clock;
     private static String key(String s){return Content.clean(s).toLowerCase(Locale.ROOT);}
+    private static final Pattern REGION=Pattern.compile("^(?:de|at|ch|uk|us)[ :|\\-]+");
+    private static final Pattern QUALITY=Pattern.compile("\\s+(?:fhd|hd|sd|uhd|4k|hevc)$");
+    private static final Pattern SYMBOLS=Pattern.compile("[^\\p{L}\\p{N}+]");
     private static String name(String s){
-        return key(s).replaceFirst("^(?:de|at|ch|uk|us)[ :|\\-]+","")
-            .replaceFirst("\\s+(?:fhd|hd|sd|uhd|4k|hevc)$","").replaceAll("[^\\p{L}\\p{N}+]","");
+        String local=REGION.matcher(key(s)).replaceFirst("");
+        return SYMBOLS.matcher(QUALITY.matcher(local).replaceFirst("")).replaceAll("");
     }
     List<Content.Program> list(Content item){
         String id=key(item.epgId);
@@ -26,8 +29,7 @@ final class Guide {
     String lookup(Content item){return summary(list(item),clock);}
     static String label(long start,long end,String title){
         if(start<=0 || end<=start)return title;
-        SimpleDateFormat time=new SimpleDateFormat("HH:mm",Locale.GERMANY);
-        return time.format(new Date(start))+" – "+time.format(new Date(end))+"   "+title;
+        return AppTime.clock(start)+" – "+AppTime.clock(end)+"   "+title;
     }
     static String summary(List<Content.Program> entries,long now){
         String first="";

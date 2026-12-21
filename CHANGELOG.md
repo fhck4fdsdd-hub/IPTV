@@ -1,3 +1,10 @@
+# NightWave IPTV 1.0.0
+
+- Erste reguläre Veröffentlichung mit signierter Release-APK.
+- Sportkalender, EPG und Aufnahmeübersicht verwenden standardmäßig Wien/Berlin mit automatischer Sommerzeit. Optional kann die App der Gerätezeitzone folgen.
+- Trennlinie an der Uhrzeit entfernt und den Hintergrund um zwei dezente Lichtstreifen ergänzt.
+- Der Sportkalender lädt bis zu drei Terminabfragen parallel. EPG-Suche und Senderfilter vermeiden wiederholte Arbeit.
+
 # NightWave IPTV 0.17.0
 
 - Überarbeitete Profilwahl mit freiem Fokusrahmen, NIGHTWAVE oben links und kompakten Aktionen unten rechts.

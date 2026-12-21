@@ -5,7 +5,7 @@ import android.net.Uri;
 import org.json.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
-import java.text.SimpleDateFormat;
+
 import java.util.*;
 import android.util.Xml;
 import org.xmlpull.v1.XmlPullParser;
@@ -161,10 +161,12 @@ final class Provider {
     private final Map<String,List<Content.Program>> schedules=new LinkedHashMap<>();
     private long cacheTime;
     private final Map<String,java.util.concurrent.FutureTask<List<Content.Program>>> requests=new HashMap<>();
+    private static final java.time.format.DateTimeFormatter XTREAM_DATE=
+        java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss",Locale.ROOT);
     private static long epgTime(JSONObject e,String field,String fallback){
         long t=Content.timestamp(e.optString(field));
         if(t>0)return t*1000;
-        try{return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss",Locale.US).parse(e.optString(fallback)).getTime();}
+        try{return java.time.LocalDateTime.parse(e.optString(fallback),XTREAM_DATE).atZone(AppTime.zone()).toInstant().toEpochMilli();}
         catch(Exception ignored){return 0;}
     }
     String currentTitle(Content item,String url)throws Exception{

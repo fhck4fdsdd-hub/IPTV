@@ -30,7 +30,7 @@ final class Sports {
         }
     }
     static List<Sports> today(Provider provider,String url,List<Content> channels,long now){
-        long until=midnight(now,ZoneId.systemDefault());
+        long until=midnight(now,AppTime.zone());
         Map<String,Sports> results=new LinkedHashMap<>();
         Guide guide=null;
         try{guide=provider.schedule(url);}catch(Exception unavailable){/* Try short listings below. */}

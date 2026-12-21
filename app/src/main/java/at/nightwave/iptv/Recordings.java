@@ -7,10 +7,9 @@ import android.os.Build;
 import android.provider.Settings;
 import org.json.JSONObject;
 import java.util.*;
-import java.text.SimpleDateFormat;
 
 final class Recordings {
-    static String time(long millis){return new SimpleDateFormat("EEE dd.MM.  HH:mm",Locale.GERMANY).format(new Date(millis));}
+    static String time(long millis){return AppTime.format(AppTime.RECORDING,millis);}
     static void manual(MainActivity a,Content item){
         new AlertDialog.Builder(a).setTitle("Jetzt aufnehmen · "+item.title)
             .setItems(new String[]{"15 Minuten","30 Minuten","60 Minuten","90 Minuten","120 Minuten"},(d,n)->{

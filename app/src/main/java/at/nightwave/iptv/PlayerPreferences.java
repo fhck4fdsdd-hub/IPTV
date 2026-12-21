@@ -6,6 +6,7 @@ import androidx.media3.common.C;
 import androidx.media3.exoplayer.*;
 import androidx.media3.exoplayer.ExoPlayer;
 
+@androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
 final class PlayerPreferences {
     private static final String[] BUFFER={"Standard","Kurze Startzeit","Stabile Wiedergabe"};
     private static final String[] LANGUAGE={"Automatisch","Deutsch","Englisch","Französisch","Italienisch","Spanisch","Türkisch"};

@@ -1,4 +1,10 @@
-# NightWave IPTV · Version 0.17.0
+# NightWave IPTV · Version 1.0.0
+
+[Aktuelle APK bei GitHub Releases](https://github.com/fhck4fdsdd-hub/IPTV/releases/latest)
+
+NightWave ist ein IPTV-Player für Android und Android TV ab Android 8. Du benötigst eine eigene berechtigte Quelle per Xtream oder M3U. Für ein Update von 0.17.0 installiere die APK über die vorhandene App. Bei einer Signaturwarnung brich die Installation ab. Eine Deinstallation löscht deine lokalen Daten.
+
+Unter „Einstellungen → Zeitzone“ wählst du zwischen Wien/Berlin mit automatischer Sommerzeit und der Zeitzone deines Geräts. Die Auswahl gilt für Sportkalender, TV-Programm und Aufnahmezeiten. Bereits geplante Aufnahmen behalten ihren absoluten Startzeitpunkt.
 
 Auf der Profilseite stehen „Profil bearbeiten“ und „Profil hinzufügen“ unten rechts. Von der letzten Profilzeile kommst du mit ↓ zu den Aktionen. Langes Drücken auf ein Profil öffnet weiterhin die Umbenennung.
 
@@ -14,7 +20,7 @@ Bei vorhandener Folge kannst du im eingeblendeten Player oben direkt „Nächste
 
 In der Bibliothek erreichst du über „Aktuelles“ mit ↑ die Lupe. Mit → geht es weiter zu Aufnahmen und Einstellungen. Unter dem Zahnrad findest du auch den Profilwechsel.
 
-Der Sportkalender auf „Aktuelles“ lädt Fußballtermine von ESPN und Dartstermine von TheSportsDB für heute und morgen. Bei fehlenden Fußballterminen wird auch TheSportsDB abgefragt. An diese Dienste gehen Datums- und Sportabfragen sowie gegebenenfalls Abrufe von Vereinswappen. IPTV-Zugangsdaten werden dabei nicht übertragen. Die App speichert die Termine bis zu 15 Minuten im Arbeitsspeicher. Uhrzeiten folgen der Gerätezeitzone. Für manche Turniere liegen nur Tagesangaben vor. Die Auswahl kann unvollständig sein.
+Der Sportkalender auf „Aktuelles“ lädt Fußballtermine von ESPN und Dartstermine von TheSportsDB für heute und morgen. Bei fehlenden Fußballterminen wird auch TheSportsDB abgefragt. An diese Dienste gehen Datums- und Sportabfragen sowie gegebenenfalls Abrufe von Vereinswappen. IPTV-Zugangsdaten werden dabei nicht übertragen. Die App speichert die Termine bis zu 15 Minuten im Arbeitsspeicher. Uhrzeiten folgen der gewählten Zeitzone. Für manche Turniere liegen nur Tagesangaben vor. Die Auswahl kann unvollständig sein.
 
 „Heute im TV“ zeigt laufende und später am selben Tag beginnende Übertragungen aus dem EPG. OK öffnet Details und Aufnahmeplanung. Laufende Sendungen kannst du dort direkt ansehen. „Jetzt“ bezieht sich auf den Sendeplan. Titel, Kategorien und Sendernamen helfen bei der Zuordnung, deshalb können Einträge fehlen oder falsch zugeordnet sein. Gesperrte Sender bleiben ausgeblendet. Wenn das automatische XMLTV keine Treffer liefert, prüft NightWave bei Xtream zusätzlich bis zu zwölf Sportsender einzeln.
 
@@ -34,7 +40,7 @@ Eigenständige Android-App für Smartphone und Android TV, Deutsch.
 4. Eine Quelle wählen: Xtream Codes (Serveradresse, Benutzername und Passwort), M3U-Link oder lokale M3U-Datei.
 5. „Verbinden und Inhalte laden“ wählen. Es werden ausschließlich die Inhalte des eigenen IPTV-Anbieters geladen.
 
-Eine separat mitgelieferte Debug-APK ist eine Testversion, nicht eine für den Play Store signierte Release-App.
+Version 1.0.0 wird als signierter Release-Build verteilt. Für die Aktualisierung der früheren Testversionen verwendet die APK eine Signaturhistorie. Ab Android 9 gilt der neue Release-Schlüssel, auf Android 8 weiterhin der bisherige Schlüssel.
 
 **Upgrade von v0.3:** Der ursprüngliche Test-Signaturschlüssel war in der neuen Build-Umgebung nicht mehr verfügbar. Version 0.4 ist deshalb mit einem neuen, im privaten Projektarbeitsbereich aufbewahrten Testschlüssel signiert. Android kann Version 0.4 nicht über Version 0.3 installieren. Deinstalliere Version 0.3 einmalig, bevor du die neue Version installierst. Dabei gehen die lokal gespeicherten Zugangsdaten, Favoriten und Fortschritte verloren. Sichere benötigte Angaben vorher außerhalb der App. Die neue APK besitzt weiterhin dieselbe App-ID und benötigt Android 8 oder neuer.
  
@@ -76,6 +82,7 @@ Die alte 40-MiB-Grenze wurde für M3U-Dateien und M3U-Links entfernt. M3U (auch 
   - Linux/macOS: `./gradlew :app:assembleDebug`
   - Windows: `gradlew.bat :app:assembleDebug`
 - Die APK liegt danach unter `app/build/outputs/apk/debug/app-debug.apk`.
+- Für den unsignierten Release-Build verwende `:app:assembleRelease`. Die öffentlichen GitHub-Releases werden außerhalb des Repositorys mit Androids `apksigner` signiert.
 
 Das Projekt nutzt Gradle 8.9, Android Gradle Plugin 8.7.3 und AndroidX Media3 1.5.1 (ExoPlayer, HLS, DASH und PlayerView) sowie ZXing Core 3.5.3 für QR-Codes und OkHttp 4.12.0 für Netzwerkverbindungen. Die Versionen sind bewusst festgelegt, damit das Projekt reproduzierbar gebaut werden kann. Der offizielle Gradle Wrapper ist enthalten. Ein persönlicher Signaturschlüssel ist nicht enthalten.
 

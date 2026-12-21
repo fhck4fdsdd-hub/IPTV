@@ -3,7 +3,7 @@ package at.nightwave.iptv;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.*;
 import okhttp3.*;
 import org.json.*;
 
@@ -11,6 +11,7 @@ final class Fixtures {
     private static final OkHttpClient client=new OkHttpClient.Builder()
         .callTimeout(5,TimeUnit.SECONDS).followRedirects(false).build();
     private static final Map<String,List<Fixtures>> days=new HashMap<>();
+    private static final ExecutorService downloads=Executors.newFixedThreadPool(3);
     private static long expires;
     final String id,league,home,away,homeBadge,awayBadge,venue;
     final LocalDate day;
@@ -78,7 +79,7 @@ final class Fixtures {
             return new String(Network.read(response.body().byteStream(),4000000),java.nio.charset.StandardCharsets.UTF_8);
         }
     }
-    String clock(){return kickoff==null?"Offen":kickoff.format(DateTimeFormatter.ofPattern("HH:mm"));}
+    String clock(){return kickoff==null?"Offen":kickoff.format(AppTime.CLOCK);}
     static List<Fixtures> parse(String json,ZoneId zone)throws JSONException{
         JSONArray events=new JSONObject(json).optJSONArray("events");
         List<Fixtures> list=new ArrayList<>();
@@ -92,6 +93,17 @@ final class Fixtures {
         }
         return list;
     }
+    private static List<Fixtures> fetch(LocalDate date,String sport,String query,ZoneId zone){
+        if(sport.equals("Soccer"))try{
+            String url="https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates="+date.format(DateTimeFormatter.BASIC_ISO_DATE);
+            List<Fixtures> entries=football(download(url),zone);
+            if(!entries.isEmpty())return entries;
+        }catch(Exception unavailable){/* Try the alternative calendar. */}
+        if(!Thread.currentThread().isInterrupted())try{
+            return parse(download("https://www.thesportsdb.com/api/v1/json/123/eventsday.php?"+query),zone);
+        }catch(Exception unavailable){/* Other days may still be available. */}
+        return Collections.emptyList();
+    }
     static synchronized List<Fixtures> upcoming(ZonedDateTime now){
         long tick=android.os.SystemClock.elapsedRealtime();
         if(tick>=expires){days.clear();expires=tick+900000;}
@@ -99,27 +111,29 @@ final class Fixtures {
         Map<String,Fixtures> unique=new LinkedHashMap<>();
         LocalDate start=today.atStartOfDay(now.getZone()).withZoneSameInstant(ZoneOffset.UTC).toLocalDate();
         LocalDate end=today.plusDays(2).atStartOfDay(now.getZone()).minusSeconds(1).withZoneSameInstant(ZoneOffset.UTC).toLocalDate();
+        Map<String,Future<List<Fixtures>>> pending=new LinkedHashMap<>();
+        List<String> keys=new ArrayList<>();
         for(LocalDate date=start;!date.isAfter(end);date=date.plusDays(1)){
+            final LocalDate day=date;
             for(String sport:new String[]{"Darts","Soccer"}){
-                if(Thread.currentThread().isInterrupted())return Collections.emptyList();
                 String query="d="+date+"&s="+sport,key=query+now.getZone();
-                if(!days.containsKey(key)){
-                    List<Fixtures> entries=Collections.emptyList();
-                    if(sport.equals("Soccer"))try{
-                        String url="https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates="+date.format(DateTimeFormatter.BASIC_ISO_DATE);
-                        entries=football(download(url),now.getZone());
-                    }catch(Exception unavailable){/* Try the alternative calendar. */}
-                    if(entries.isEmpty() && !Thread.currentThread().isInterrupted())try{
-                        entries=parse(download("https://www.thesportsdb.com/api/v1/json/123/eventsday.php?"+query),now.getZone());
-                    }catch(Exception unavailable){/* Keep results from the other days and sports. */}
-                    if(!Thread.currentThread().isInterrupted())days.put(key,entries);
-                }
-                for(Fixtures f:days.getOrDefault(key,Collections.emptyList())){
-                    if(f.day.isBefore(today)||f.day.isAfter(today.plusDays(1)))continue;
-                    if(f.kickoff!=null && f.kickoff.isBefore(now))continue;
-                    unique.put(f.id,f);
-                }
+                keys.add(key);
+                if(!days.containsKey(key))pending.put(key,downloads.submit(()->fetch(day,sport,query,now.getZone())));
             }
+        }
+        try{
+            for(Map.Entry<String,Future<List<Fixtures>>> job:pending.entrySet()){
+                try{days.put(job.getKey(),job.getValue().get());}
+                catch(ExecutionException unavailable){/* Keep other results. */}
+            }
+        }catch(InterruptedException stopped){
+            for(Future<?> job:pending.values())job.cancel(true);
+            Thread.currentThread().interrupt();return Collections.emptyList();
+        }
+        for(String key:keys)for(Fixtures f:days.getOrDefault(key,Collections.emptyList())){
+            if(f.day.isBefore(today)||f.day.isAfter(today.plusDays(1)))continue;
+            if(f.kickoff!=null && f.kickoff.isBefore(now))continue;
+            unique.put(f.id,f);
         }
         List<Fixtures> list=new ArrayList<>(unique.values());
         list.sort(Comparator.comparing((Fixtures f)->f.day)

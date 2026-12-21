@@ -13,6 +13,7 @@ import androidx.media3.ui.PlayerView;
 import java.util.*;
 import java.util.function.IntConsumer;
 
+@androidx.annotation.OptIn(markerClass=androidx.media3.common.util.UnstableApi.class)
 final class PlayerOptions {
     private static final String[] FORMATS={"Original","Zoom","Strecken","16:9","4:3"};
     private final Activity host;

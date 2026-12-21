@@ -63,6 +63,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onCreate(Bundle b) {
         super.onCreate(b);
+        AppTime.init(this);
         tv=(getResources().getConfiguration().uiMode&Configuration.UI_MODE_TYPE_MASK)==Configuration.UI_MODE_TYPE_TELEVISION;
         getWindow().getDecorView().setBackgroundColor(BG);
         locks=new ChannelLock(this);
@@ -193,7 +194,7 @@ public final class MainActivity extends Activity {
     private TextView cacheLabel;
     String catalogStatus(){
         String count=String.format(Locale.GERMAN,"%,d Inhalte",items.size());
-        String stamp=catalogTimestamp>0?new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm",Locale.GERMANY).format(new java.util.Date(catalogTimestamp)):"";
+        String stamp=catalogTimestamp>0?AppTime.format(AppTime.CATALOG,catalogTimestamp):"";
         return count+(stamp.isEmpty()?"":" · Stand "+stamp)+(cacheStatus.isEmpty()?"":" · "+cacheStatus);
     }
     void closePairing(boolean dismiss) {
@@ -341,7 +342,7 @@ public final class MainActivity extends Activity {
         profiles.show();
     }
     void showMenu() {
-        String[] options={"Weiter ansehen","Inhalte aktualisieren","Anbieter verwalten","Senderschutz · PIN","Wiedergabe","EPG-Quelle","Profil   ·   "+Profiles.current(this)};
+        String[] options={"Weiter ansehen","Inhalte aktualisieren","Anbieter verwalten","Senderschutz · PIN","Wiedergabe","EPG-Quelle","Profil   ·   "+Profiles.current(this),"Zeitzone   ·   "+AppTime.zone().getId()};
         new AlertDialog.Builder(this).setTitle("Einstellungen").setItems(options,(d,n)->{
             if(n==0)select("Weiter ansehen");else if(n==1&&provider!=null)load(provider,false);else if(n==2)showSetup(true);
             else if(n==3){
@@ -349,6 +350,12 @@ public final class MainActivity extends Activity {
                 locks.manage(()->{toast("Senderschutz aktualisiert");render();});
             }else if(n==4)PlayerPreferences.show(this);else if(n==5)guideSettings();
             else if(n==6)switchProfile();
+            else if(n==7)new AlertDialog.Builder(this).setTitle("Zeitzone")
+                .setSingleChoiceItems(new String[]{"Wien / Berlin · MEZ und MESZ","Gerätezeit · "+java.time.ZoneId.systemDefault().getId()},
+                    AppTime.followsDevice()?1:0,(choice,index)->{
+                        AppTime.useDevice(this,index==1);
+                        choice.dismiss();render();
+                    }).setNegativeButton("Abbrechen",null).show();
         }).show();
     }
     void heading(String title,String sub) {add(body,text(title,tv?30:27,TEXT,true),-1,-2,6);if(!sub.isEmpty())add(body,text(sub,15,MUTED,false),-1,-2,18);}
@@ -605,11 +612,11 @@ public final class MainActivity extends Activity {
             public void run(){
                 Runnable again=this;
                 fixtureScan=worker.submit(()->{
-                    List<Fixtures> games=Fixtures.upcoming(java.time.ZonedDateTime.now());
+                    List<Fixtures> games=Fixtures.upcoming(java.time.ZonedDateTime.now(AppTime.zone()));
                     if(Thread.currentThread().isInterrupted())return;
                     runOnUiThread(()->{
                         if(refreshFixtures!=again)return;
-                        java.time.LocalDate today=java.time.LocalDate.now();
+                        java.time.LocalDate today=java.time.LocalDate.now(AppTime.zone());
                         StringBuilder key=new StringBuilder(today.toString());
                         for(Fixtures f:games)key.append('/').append(f.id).append(f.clock());
                         if(!shown.contentEquals(key)){
@@ -656,11 +663,10 @@ public final class MainActivity extends Activity {
         line.addView(teams,new LinearLayout.LayoutParams(0,-2,1));
         fixtureTeam(teams,f.home,f.homeBadge,f.away.isEmpty()?2:1);
         if(!f.away.isEmpty())fixtureTeam(teams,f.away,f.awayBadge,1);
-        View rule=new View(this);rule.setBackgroundColor(0x35ffffff);line.addView(rule,dp(1),dp(50));
         LinearLayout date=vertical();date.setGravity(Gravity.CENTER_HORIZONTAL);
         date.addView(text(f.day.equals(today)?"Heute":"Morgen",12,Ui.MUTED,true));
         date.addView(text(f.clock(),17,Ui.TEXT,true));
-        line.addView(date,dp(74),-2);
+        line.addView(date,dp(80),-2);
         card.addView(line);
         card.setOnClickListener(v->{
             String title=f.home+(f.away.isEmpty()?"":"  –  "+f.away);
@@ -691,10 +697,11 @@ public final class MainActivity extends Activity {
         sectionTitle(holder,"Heute im TV","EPG wird geladen …");
         refreshSport=new Runnable(){
             String signature="";
+            boolean filtered;
             @Override public void run(){
                 Runnable again=this;
                 sportScan=guideWorker.submit(()->{
-                    channels.removeIf(locks::locked);
+                    if(!filtered){channels.removeIf(locks::locked);filtered=true;}
                     List<Sports> events=Sports.today(source,url,channels,System.currentTimeMillis());
                     if(Thread.currentThread().isInterrupted())return;
                     runOnUiThread(()->{
@@ -723,7 +730,6 @@ public final class MainActivity extends Activity {
             empty.setTag("f:sport:empty");add(holder,empty,-2,-2,14);
         }else{
             LinearLayout row=rowStrip(holder);
-            java.text.SimpleDateFormat time=new java.text.SimpleDateFormat("HH:mm",Locale.GERMANY);
             for(Sports event:events.subList(0,Math.min(limit,events.size()))){
                 Content.Program p=event.program;
                 boolean running=p.current(now);
@@ -734,7 +740,7 @@ public final class MainActivity extends Activity {
                 card.setForeground(Ui.focusForeground(this,15));
                 ((GradientDrawable)card.getBackground()).setCornerRadius(dp(15));
                 Ui.bindFocus(card,card,1.035f,2);
-                String label=running?"●  JETZT    ·    bis "+time.format(new Date(p.end)):time.format(new Date(p.start))+" Uhr";
+                String label=running?"●  JETZT    ·    bis "+AppTime.clock(p.end):AppTime.clock(p.start)+" Uhr";
                 add(card,text(label,14,running?Ui.ACCENT:0xffedc499,true),-1,-2,7);
                 TextView title=text(p.title,17,Ui.TEXT,true);
                 title.setLines(2);title.setEllipsize(TextUtils.TruncateAt.END);add(card,title,-1,-2,6);
