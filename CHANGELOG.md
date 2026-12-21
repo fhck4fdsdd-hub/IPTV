@@ -1,3 +1,11 @@
+# NightWave IPTV 1.4.1 · Public Beta
+
+- Guava 33.7.2-android und automatische Prüfung der Release-Abhängigkeiten gegen OSV.
+- HTTP-Freigaben werden pro Anbieter gespeichert. Die alte geräteweite Ausnahme wird nicht übernommen.
+- Sportkalender standardmäßig aktiv. Eine bestehende Abwahl bleibt erhalten.
+- Deutsche und englische Oberfläche, Datenschutzhinweise und Bibliothekslizenzen im Menü.
+- Fehlerberichte und Funktionswünsche über GitHub Issues.
+
 # NightWave IPTV 1.4.0
 
 - HTTPS-Voreinstellung, verschlüsselte Android-Kopplung, Verlaufsmigration, Datenschutzmenü, passwortgeschütztes Backup und signaturgeprüfte Updates.

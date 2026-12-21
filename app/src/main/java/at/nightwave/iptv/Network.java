@@ -26,10 +26,11 @@ final class Network {
     }
     static String segment(String v) { return encode(v).replace("+","%20"); }
     static volatile boolean allowHttp;
-    static boolean permitted(String url){
+    static boolean permitted(String url){return permitted(url,allowHttp);}
+    static boolean permitted(String url,boolean http){
         if(!webUrl(url))return false;
         String host=URI.create(url).getHost();
-        return allowHttp || url.regionMatches(true,0,"https://",0,8) ||
+        return http || url.regionMatches(true,0,"https://",0,8) ||
             "127.0.0.1".equals(host) || "[::1]".equals(host);
     }
     static boolean webUrl(String value) {
@@ -40,6 +41,7 @@ final class Network {
     static final class ImportSession {
         final int connectMs,readMs,attempts;
         private final Observer observer;
+        boolean http=allowHttp;
         private volatile boolean cancelled;
         private Runnable active;
         ImportSession(Observer observer){this(CATALOG_CONNECT_MS,CATALOG_READ_MS,2,observer);}
@@ -125,7 +127,7 @@ final class Network {
         String current=address;
         for(int redirects=0;redirects<=5;redirects++){
             if(session!=null)session.check();
-            if(!permitted(current))throw new Failure("HTTPS","HTTP ist gesperrt. Prüfe die Adresse oder öffne Datenschutz & Sicherheit.",false,null);
+            if(!permitted(current,session==null?allowHttp:session.http))throw new Failure("HTTPS","HTTP ist gesperrt. Prüfe die Adresse oder öffne Datenschutz & Sicherheit.",false,null);
             final AtomicReference<String> stage=new AtomicReference<>("connect");
             OkHttpClient client=HTTP.newBuilder()
                 .connectTimeout(session==null?15000:session.connectMs,TimeUnit.MILLISECONDS)

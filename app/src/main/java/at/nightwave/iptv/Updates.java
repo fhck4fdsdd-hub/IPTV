@@ -21,11 +21,11 @@ final class Updates {
     private static boolean busy;
     static void menu(MainActivity a){
         boolean auto=a.device().getBoolean("updates",false);
-        new AlertDialog.Builder(a).setTitle("Updates über GitHub")
-            .setItems(new String[]{"Jetzt prüfen",auto?"Tägliche Prüfung ausschalten":"Täglich beim Start prüfen"},(d,i)->{
+        new AlertDialog.Builder(a).setTitle(Labels.get(R.string.nw_updates_via_github))
+            .setItems(new String[]{Labels.get(R.string.nw_check_now),auto?Labels.get(R.string.nw_disable_daily_check):Labels.get(R.string.nw_check_daily_on_startup)},(d,i)->{
                 if(i==0)check(a,false);
                 else {a.device().edit().putBoolean("updates",!auto).apply();if(!auto)check(a,false);}
-            }).setNegativeButton("Zurück",null).show();
+            }).setNegativeButton(Labels.get(R.string.nw_back),null).show();
     }
     static void start(MainActivity a){
         if(a.device().getBoolean("updates",false) && System.currentTimeMillis()-a.device().getLong("checked",0)>86400000L)check(a,true);
@@ -53,7 +53,7 @@ final class Updates {
     private static void check(MainActivity a,boolean quiet){
         if(busy)return;
         busy=true;
-        if(!quiet)a.toast("Prüfe GitHub …");
+        if(!quiet)a.toast(Labels.get(R.string.nw_checking_github));
         queue.execute(()->{
             try{
                 JSONObject release=new JSONObject(Network.text("https://api.github.com/repos/"+REPO+"/releases/latest",512*1024));
@@ -63,12 +63,12 @@ final class Updates {
                 a.runOnUiThread(()->{
                     busy=false;if(!alive(a))return;
                     a.device().edit().putLong("checked",System.currentTimeMillis()).apply();
-                    if(file==null){if(!quiet)a.toast("NightWave "+installed+" ist aktuell");return;}
-                    new AlertDialog.Builder(a).setTitle("NightWave "+version+" verfügbar")
-                        .setMessage("Signierte APK von GitHub laden und prüfen? Android fragt vor der Installation nach.")
-                        .setPositiveButton("Herunterladen",(d,w)->download(a,file,version)).setNegativeButton("Später",null).show();
+                    if(file==null){if(!quiet)a.toast("NightWave "+installed+Labels.get(R.string.nw_is_up_to_date));return;}
+                    new AlertDialog.Builder(a).setTitle("NightWave "+version+Labels.get(R.string.nw_available))
+                        .setMessage(Labels.get(R.string.nw_download_and_verify_the_signed_apk_from))
+                        .setPositiveButton(Labels.get(R.string.nw_download),(d,w)->download(a,file,version)).setNegativeButton(Labels.get(R.string.nw_later),null).show();
                 });
-            }catch(Exception e){a.runOnUiThread(()->{busy=false;if(alive(a)&&!quiet)a.toast("Updateprüfung fehlgeschlagen");});}
+            }catch(Exception e){a.runOnUiThread(()->{busy=false;if(alive(a)&&!quiet)a.toast(Labels.get(R.string.nw_update_check_failed));});}
         });
     }
     @SuppressWarnings("deprecation")
@@ -77,7 +77,7 @@ final class Updates {
     }
     private static void download(MainActivity a,JSONObject file,String version){
         if(busy)return;
-        busy=true;a.toast("Update wird geladen und geprüft …");
+        busy=true;a.toast(Labels.get(R.string.nw_downloading_and_verifying_update));
         queue.execute(()->{
             File folder=new File(a.getCacheDir(),"updates"),apk=new File(folder,"NightWave.apk");
             try{
@@ -106,19 +106,19 @@ final class Updates {
                     busy=false;if(!alive(a))return;
                     try{
                         if(!pm.canRequestPackageInstalls()){
-                            new AlertDialog.Builder(a).setTitle("Installation erlauben")
-                                .setMessage("Erlaube NightWave als Installationsquelle und wähle anschließend erneut „Jetzt prüfen“.")
-                                .setPositiveButton("Einstellungen",(d,w)->{
+                            new AlertDialog.Builder(a).setTitle(Labels.get(R.string.nw_allow_installation))
+                                .setMessage(Labels.get(R.string.nw_allow_nightwave_as_an_installation_source_and))
+                                .setPositiveButton(Labels.get(R.string.nw_settings),(d,w)->{
                                     try{a.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+a.getPackageName())));}
-                                    catch(Exception e){a.toast("Installation auf diesem Gerät nicht verfügbar");}
-                                }).setNegativeButton("Abbrechen",null).show();return;
+                                    catch(Exception e){a.toast(Labels.get(R.string.nw_installation_unavailable_on_this_device));}
+                                }).setNegativeButton(Labels.get(R.string.nw_cancel),null).show();return;
                         }
                         Uri uri=FileProvider.getUriForFile(a,a.getPackageName()+".updates",apk);
                         a.startActivity(new Intent(Intent.ACTION_VIEW).setDataAndType(uri,"application/vnd.android.package-archive")
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-                    }catch(Exception e){a.toast("Installation auf diesem Gerät nicht verfügbar");}
+                    }catch(Exception e){a.toast(Labels.get(R.string.nw_installation_unavailable_on_this_device));}
                 });
-            }catch(Exception e){apk.delete();a.runOnUiThread(()->{busy=false;if(alive(a))a.toast("Download oder Prüfung fehlgeschlagen. Keine Installation.");});}
+            }catch(Exception e){apk.delete();a.runOnUiThread(()->{busy=false;if(alive(a))a.toast(Labels.get(R.string.nw_download_or_verification_failed_nothing_installed));});}
         });
     }
 }

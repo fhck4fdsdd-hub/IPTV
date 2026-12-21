@@ -14,15 +14,15 @@ final class MultiView {
         ArrayList<Content> selected=new ArrayList<>();selected.add(first);
         String[] names=new String[channels.size()];boolean[] state=new boolean[channels.size()];
         for(int i=0;i<names.length;i++){names[i]=channels.get(i).title;state[i]=channels.get(i)==first;}
-        AlertDialog picker=new AlertDialog.Builder(host).setTitle("2–4 Sender · je ein Stream und Decoder")
+        AlertDialog picker=new AlertDialog.Builder(host).setTitle(Labels.get(R.string.nw_2_4_channels_one_stream_and_decoder))
             .setMultiChoiceItems(names,state,(dialog,index,on)->{
                 Content channel=channels.get(index);
                 if(!on)selected.remove(channel);
                 else if(selected.size()<4)selected.add(channel);
-                else {((AlertDialog)dialog).getListView().setItemChecked(index,false);host.toast("Maximal vier Sender");}
-            }).setNegativeButton("Abbrechen",null).setPositiveButton("Start",null).show();
+                else {((AlertDialog)dialog).getListView().setItemChecked(index,false);host.toast(Labels.get(R.string.nw_up_to_four_channels));}
+            }).setNegativeButton(Labels.get(R.string.nw_cancel),null).setPositiveButton("Start",null).show();
         picker.getButton(-1).setOnClickListener(v->{
-            if(selected.size()<2){host.toast("Mindestens zwei Sender wählen");return;}
+            if(selected.size()<2){host.toast(Labels.get(R.string.nw_choose_at_least_two_channels));return;}
             picker.dismiss();authorize(host,selected,0);
         });
     }
@@ -57,7 +57,7 @@ final class MultiView {
                 player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setMaxVideoSize(1280,720).setMaxVideoBitrate(3000000).build());
                 player.setVolume(i==0?1:0);
                 player.addListener(new Player.Listener(){
-                    public void onPlayerError(PlaybackException error){name.setText(c.title+" · Stream oder Decoder nicht verfügbar");}
+                    public void onPlayerError(PlaybackException error){name.setText(c.title+Labels.get(R.string.nw_stream_or_decoder_unavailable));}
                 });
                 tile.setOnFocusChangeListener((v,focus)->{
                     if(focus)for(ExoPlayer other:players)other.setVolume(other==player?1:0);
@@ -66,6 +66,6 @@ final class MultiView {
                 player.setMediaItem(MediaItem.fromUri(c.url));player.prepare();player.play();
                 if(i==0)tile.requestFocus();
             }
-        }catch(RuntimeException e){dialog.dismiss();host.toast("Multiview auf diesem Gerät nicht verfügbar");}
+        }catch(RuntimeException e){dialog.dismiss();host.toast(Labels.get(R.string.nw_multiview_unavailable_on_this_device));}
     }
 }

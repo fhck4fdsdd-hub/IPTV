@@ -24,7 +24,7 @@ final class AppTime {
     static boolean followsDevice(){return device;}
     static ZoneId zone(){return device?ZoneId.systemDefault():CENTRAL;}
     static String format(DateTimeFormatter formatter,long millis){
-        return formatter.format(Instant.ofEpochMilli(millis).atZone(zone()));
+        return formatter.withLocale(Locale.getDefault()).format(Instant.ofEpochMilli(millis).atZone(zone()));
     }
     static String clock(long millis){return format(CLOCK,millis);}
 }

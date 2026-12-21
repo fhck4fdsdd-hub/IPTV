@@ -64,7 +64,7 @@ final class SideMenu extends FrameLayout {
         LinearLayout stack=a.vertical();
         stack.setPadding(dp(18),dp(32),dp(18),dp(24));
         drawer.addView(stack);
-        TextView heading=a.text("BIBLIOTHEK",12,Ui.ACCENT,true);
+        TextView heading=a.text(Labels.get(R.string.nw_library),12,Ui.ACCENT,true);
         LinearLayout header=a.horizontal();
         header.setGravity(Gravity.CENTER_VERTICAL);
         heading.setLetterSpacing(.1f);heading.setPadding(dp(6),0,0,0);
@@ -73,7 +73,7 @@ final class SideMenu extends FrameLayout {
         for(int i=0;i<actions.length;i++){
             String name=actions[i];
             View v=tools[i]=icon(a,i);
-            v.setContentDescription(name);v.setTooltipText(name);v.setTag("nav:"+name);
+            v.setContentDescription(Labels.display(name));v.setTooltipText(Labels.display(name));v.setTag("nav:"+name);
             v.setFocusable(true);v.setBackground(Ui.pill(a,0,22));
             v.setOnClickListener(clicked->activate(name,choose));
             header.addView(v,dp(44),dp(44));
@@ -83,7 +83,7 @@ final class SideMenu extends FrameLayout {
         String[] names={"Aktuelles","Live-TV","Filme","Serien","Favoriten"};
         for(String name:names){
             boolean here=current.equals(name);
-            TextView t=a.text(name.equals("Live-TV")?"Live TV":name,16,Ui.TEXT,true);
+            TextView t=a.text(Labels.display(name),16,Ui.TEXT,true);
             t.setTextColor(Ui.textStates(Ui.TEXT,Ui.BG,Ui.ACCENT));
             t.setBackground(Ui.pill(a,0,14));t.setSelected(here);
             t.setPadding(dp(16),0,dp(12),0);

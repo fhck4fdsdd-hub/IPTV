@@ -24,7 +24,7 @@ final class Intro extends View {
     Intro(Context context,boolean full){
         super(context);
         this.full=full;
-        setContentDescription(full?"NightWave":"Laden");
+        setContentDescription(full?"NightWave":Labels.get(R.string.nw_loading));
         setClickable(full);
         if(full)setBackground(new Mist());
         logo.moveTo(27.5f,70.5f);logo.lineTo(27.5f,37.5f);logo.lineTo(51,70.5f);

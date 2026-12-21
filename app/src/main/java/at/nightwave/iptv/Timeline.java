@@ -25,7 +25,7 @@ final class Timeline {
     private void update(Content.Program p){
         selection=p;now=System.currentTimeMillis();
         origin=window(now,p);
-        String caption=p==null?"OK   Vorschau     ›   Programm":Guide.label(p.start,p.end,p.title);
+        String caption=p==null?Labels.get(R.string.nw_ok_preview_guide):Guide.label(p.start,p.end,p.title);
         if(!caption.contentEquals(summary.getText())){
             summary.setText(caption);summary.setAlpha(.45f);
             summary.animate().alpha(1).setDuration(160).start();
@@ -37,7 +37,7 @@ final class Timeline {
     private float step(int width){return (float)width/Math.max(1,Math.min(5,width/dp(138)));}
     Timeline(MainActivity a){
         host=a;origin=window(now,null);
-        summary=a.text("OK   Vorschau     ›   Programm",14,Ui.TEXT2,true);
+        summary=a.text(Labels.get(R.string.nw_ok_preview_guide),14,Ui.TEXT2,true);
         summary.setSingleLine();summary.setEllipsize(TextUtils.TruncateAt.END);
         summary.setPadding(dp(12),0,dp(8),0);
         summary.setGravity(Gravity.CENTER_VERTICAL);
@@ -96,7 +96,7 @@ final class Timeline {
         private void highlight(){
             boolean focused=isFocused() && cursor<0;
             channel.setBackground(focused?Ui.stroke(host,0xff343434,11,2,Ui.ACCENT):Ui.round(host,Ui.SURFACE2,11));
-            setContentDescription(item.title+(cursor>=0?", "+strip.entries.get(cursor).title:", OK für Vorschau, rechts zum Programm"));
+            setContentDescription(item.title+(cursor>=0?", "+strip.entries.get(cursor).title:Labels.get(R.string.nw_ok_to_preview_right_for_guide)));
             strip.invalidate();
         }
         void select(int n){
@@ -127,7 +127,7 @@ final class Timeline {
         final Row owner;
         final TextPaint paint=new TextPaint(Paint.ANTI_ALIAS_FLAG);
         final ArrayList<Content.Program> entries=new ArrayList<>();
-        String hint="Programm wird geladen …";
+        String hint=Labels.get(R.string.nw_loading_guide);
         float tap;
         Strip(Row row){
             super(host);owner=row;setFocusable(false);
@@ -181,7 +181,7 @@ final class Timeline {
                     c.drawRoundRect(x+dp(6),h-dp(4),Math.max(x+dp(6),progress-dp(6)),h-dp(2),2,2,paint);
                 }
             }
-            if(!drawn)label(c,entries.isEmpty()?hint:"Keine Sendung in diesem Zeitraum",dp(15),h*.58f,getWidth()-dp(23),13,Ui.MUTED,false);
+            if(!drawn)label(c,entries.isEmpty()?hint:Labels.get(R.string.nw_no_program_in_this_time_range),dp(15),h*.58f,getWidth()-dp(23),13,Ui.MUTED,false);
             float marker=(now-origin)*unit/HALF;
             if(marker>=0 && marker<getWidth()){
                 paint.setColor(0xffffc38e);c.drawRect(marker,0,marker+dp(1),h,paint);

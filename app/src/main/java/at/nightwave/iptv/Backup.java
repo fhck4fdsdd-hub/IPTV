@@ -16,27 +16,27 @@ import org.json.*;
 final class Backup {
     private static final int EXPORT=251,IMPORT=252;
     static void menu(MainActivity a){
-        new AlertDialog.Builder(a).setTitle("Verschlüsselte Sicherung")
-            .setMessage("Profile, Wiedergabeeinstellungen, Favoriten und Fortschritt des aktuellen Anbieterplatzes. Ohne Passwörter, Zugänge, PIN und Aufnahmen. Import führt die Daten zusammen und überschreibt gleichnamige Einträge.")
+        new AlertDialog.Builder(a).setTitle(Labels.get(R.string.nw_encrypted_backup))
+            .setMessage(Labels.get(R.string.nw_profiles_playback_preferences_favorites_and_progress_for))
             .setPositiveButton("Export",(d,w)->pick(a,EXPORT)).setNeutralButton("Import",(d,w)->pick(a,IMPORT))
-            .setNegativeButton("Zurück",null).show();
+            .setNegativeButton(Labels.get(R.string.nw_back),null).show();
     }
     private static void pick(MainActivity a,int mode){
         Intent i=new Intent(mode==EXPORT?Intent.ACTION_CREATE_DOCUMENT:Intent.ACTION_OPEN_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE).setType("application/octet-stream");
         if(mode==EXPORT)i.putExtra(Intent.EXTRA_TITLE,"NightWave.nwb");
-        try{a.startActivityForResult(i,mode);}catch(Exception e){a.toast("Keine Dateiauswahl verfügbar");}
+        try{a.startActivityForResult(i,mode);}catch(Exception e){a.toast(Labels.get(R.string.nw_no_file_picker_available));}
     }
     static boolean result(MainActivity a,int mode,int code,Intent data){
         if(mode!=EXPORT&&mode!=IMPORT)return false;
         if(code!=Activity.RESULT_OK||data==null||data.getData()==null)return true;
-        EditText password=a.field("Mindestens 12 Zeichen","",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        AlertDialog prompt=new AlertDialog.Builder(a).setTitle("Backup-Passwort").setView(password)
-            .setNegativeButton("Abbrechen",null).setPositiveButton(mode==EXPORT?"Sichern":"Importieren",null).create();
+        EditText password=a.field(Labels.get(R.string.nw_at_least_12_characters),"",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        AlertDialog prompt=new AlertDialog.Builder(a).setTitle(Labels.get(R.string.nw_backup_password)).setView(password)
+            .setNegativeButton(Labels.get(R.string.nw_cancel),null).setPositiveButton(mode==EXPORT?Labels.get(R.string.nw_back_up):Labels.get(R.string.nw_import),null).create();
         prompt.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         prompt.show();
         prompt.getButton(-1).setOnClickListener(v->{
-            if(password.length()<12){password.setError("Mindestens 12 Zeichen");return;}
+            if(password.length()<12){password.setError(Labels.get(R.string.nw_at_least_12_characters));return;}
             char[] secret=new char[password.length()];password.getText().getChars(0,secret.length,secret,0);
             password.setText("");prompt.dismiss();
             SharedPreferences[] prefs={a.getSharedPreferences("profiles",0),a.getSharedPreferences("video",0),new Store(a).p};
@@ -73,8 +73,8 @@ final class Backup {
                         }
                         for(SharedPreferences.Editor edit:edits)if(!edit.commit())throw new IOException();
                     }
-                    a.runOnUiThread(()->{if(!a.isDestroyed()){a.toast("Sicherung erfolgreich");if(mode==IMPORT)a.recreate();}});
-                }catch(Exception e){a.runOnUiThread(()->a.toast("Datei oder Passwort prüfen"));}
+                    a.runOnUiThread(()->{if(!a.isDestroyed()){a.toast(Labels.get(R.string.nw_backup_operation_successful));if(mode==IMPORT)a.recreate();}});
+                }catch(Exception e){a.runOnUiThread(()->a.toast(Labels.get(R.string.nw_check_the_file_or_password)));}
                 finally{Arrays.fill(secret,'\0');}
             },"NightWave-Backup").start();
         });

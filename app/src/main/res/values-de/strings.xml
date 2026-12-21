@@ -1,0 +1,493 @@
+<resources>
+    <string name="nw_home" formatted="false">"Aktuelles"</string>
+    <string name="nw_all" formatted="false">"Alle"</string>
+    <string name="nw_cancel" formatted="false">"Abbrechen"</string>
+    <string name="nw_saved_catalog" formatted="false">"Gespeicherter Katalog"</string>
+    <string name="nw_saving_catalog" formatted="false">"Katalog wird lokal gespeichert …"</string>
+    <string name="nw_saved_locally" formatted="false">"Lokal gespeichert"</string>
+    <string name="nw_local_save_failed" formatted="false">"Lokale Speicherung fehlgeschlagen"</string>
+    <string name="nw_could_not_save_the_catalog_it_will" formatted="false">"Katalog konnte nicht gespeichert werden. Beim nächsten Start muss er neu geladen werden."</string>
+    <string name="nw_d_items" formatted="false">"%,d Inhalte"</string>
+    <string name="nw_updated" formatted="false">" · Stand "</string>
+    <string name="nw_set_up_with_phone" formatted="false">"Mit Handy einrichten"</string>
+    <string name="nw_tv_show_encrypted_pairing_code" formatted="false">"TV · verschlüsselten Code anzeigen"</string>
+    <string name="nw_android_phone_open_photo_of_tv_code" formatted="false">"Android-Handy · Foto des TV-Codes öffnen"</string>
+    <string name="nw_browser_unencrypted" formatted="false">"Browser · unverschlüsselt …"</string>
+    <string name="nw_unprotected_transfer" formatted="false">"Ungeschützte Übertragung"</string>
+    <string name="nw_others_on_your_network_can_read_and" formatted="false">"Im Netzwerk können Zugangsdaten mitgelesen und verändert werden. Nur im vertrauten Heimnetz verwenden."</string>
+    <string name="nw_continue_anyway" formatted="false">"Trotzdem starten"</string>
+    <string name="nw_preparing_local_connection" formatted="false">"Lokale Verbindung wird vorbereitet …"</string>
+    <string name="nw_qr_code_for_phone_setup" formatted="false">"QR-Code für die Eingabe am Handy"</string>
+    <string name="nw_close" formatted="false">"Schließen"</string>
+    <string name="nw_no_private_ipv4_address_found_connect_your" formatted="false">"Keine private IPv4-Adresse im WLAN/LAN gefunden. Verbinde den TV mit deinem Heimnetz."</string>
+    <string name="nw_scan_qr_code_valid_for_5_minutes" formatted="false">"QR-Code scannen · 5 Minuten gültig"</string>
+    <string name="nw_scan_the_code_with_your_phone_camera" formatted="false">"Scanne den Code mit der Kamera deines Handys."</string>
+    <string name="nw_details_received_select_connect_on_the_tv" formatted="false">"Daten übernommen. Bitte am TV mit Verbinden bestätigen."</string>
+    <string name="nw_qr_code_expired_close_this_window_and" formatted="false">"QR-Code abgelaufen. Schließe das Fenster und öffne einen neuen Code."</string>
+    <string name="nw_could_not_create_qr_code_check_your" formatted="false">"QR-Code konnte nicht erstellt werden. Prüfe dein Heimnetz."</string>
+    <string name="nw_menu" formatted="false">"☰   Menü"</string>
+    <string name="nw_recordings" formatted="false">"Aufnahmen"</string>
+    <string name="nw_settings" formatted="false">"Einstellungen"</string>
+    <string name="nw_continue_watching" formatted="false">"Weiter ansehen"</string>
+    <string name="nw_refresh_content" formatted="false">"Inhalte aktualisieren"</string>
+    <string name="nw_manage_provider" formatted="false">"Anbieter verwalten"</string>
+    <string name="nw_channel_lock_pin" formatted="false">"Senderschutz · PIN"</string>
+    <string name="nw_playback" formatted="false">"Wiedergabe"</string>
+    <string name="nw_epg_source" formatted="false">"EPG-Quelle"</string>
+    <string name="nw_profile" formatted="false">"Profil   ·   "</string>
+    <string name="nw_time_zone" formatted="false">"Zeitzone   ·   "</string>
+    <string name="nw_privacy_security" formatted="false">"Datenschutz &amp; Sicherheit"</string>
+    <string name="nw_switch_provider" formatted="false">"Anbieter wechseln"</string>
+    <string name="nw_home_screen" formatted="false">"Startseite"</string>
+    <string name="nw_backup_restore" formatted="false">"Backup &amp; Wiederherstellung"</string>
+    <string name="nw_series_recordings" formatted="false">"Serienaufnahmen"</string>
+    <string name="nw_channel_lock_updated" formatted="false">"Senderschutz aktualisiert"</string>
+    <string name="nw_time_zone_alt" formatted="false">"Zeitzone"</string>
+    <string name="nw_vienna_berlin_cet_and_cest" formatted="false">"Wien / Berlin · MEZ und MESZ"</string>
+    <string name="nw_device_time" formatted="false">"Gerätezeit · "</string>
+    <string name="nw_your_iptv_provider" formatted="false">"Dein IPTV-Anbieter"</string>
+    <string name="nw_welcome_to_nightwave" formatted="false">"Willkommen bei NightWave"</string>
+    <string name="nw_connect_your_own_iptv_subscription_nightwave_does" formatted="false">"Verbinde deinen eigenen IPTV-Zugang. NightWave liefert selbst keine TV-Sender, Filme oder Serien."</string>
+    <string name="nw_set_up_with_phone_qr_code" formatted="false">"Mit Handy einrichten · QR-Code"</string>
+    <string name="nw_you_can_also_enter_the_details_with" formatted="false">"Alternativ kannst du die Daten mit der Fernbedienung eingeben."</string>
+    <string name="nw_m3u_link" formatted="false">"M3U-Link"</string>
+    <string name="nw_m3u_file" formatted="false">"M3U-Datei"</string>
+    <string name="nw_choose_m3u_file" formatted="false">"M3U-Datei auswählen"</string>
+    <string name="nw_no_file_picker_installed" formatted="false">"Kein Dateiauswahldienst vorhanden."</string>
+    <string name="nw_no_file_selected_large_m3u_m3u8_and" formatted="false">"Noch keine Datei ausgewählt. Auch große M3U/M3U8- und gzip-Listen werden zeilenweise gelesen."</string>
+    <string name="nw_file_selected_large_playlists_may_take_a" formatted="false">"Datei ausgewählt. Große Listen können einige Minuten benötigen."</string>
+    <string name="nw_server_address" formatted="false">"Serveradresse"</string>
+    <string name="nw_m3u_playlist_url" formatted="false">"M3U-Playlist-Adresse"</string>
+    <string name="nw_m3u_playlist_url_hidden" formatted="false">"M3U-Playlist-Adresse, verborgen"</string>
+    <string name="nw_show_m3u_link" formatted="false">"M3U-Link anzeigen"</string>
+    <string name="nw_hide_m3u_link" formatted="false">"M3U-Link verbergen"</string>
+    <string name="nw_import_xtream_details_from_m3u_link" formatted="false">"Xtream-Daten aus M3U-Link übernehmen"</string>
+    <string name="nw_no_xtream_credentials_found_in_this_link" formatted="false">"Dieser Link enthält keine erkennbaren Xtream-Zugangsdaten."</string>
+    <string name="nw_details_imported_confirm_the_connection" formatted="false">"Daten übernommen. Bitte Verbindung bestätigen."</string>
+    <string name="nw_username" formatted="false">"Benutzername"</string>
+    <string name="nw_password" formatted="false">"Passwort"</string>
+    <string name="nw_https_recommended_credentials_are_encrypted_on_this" formatted="false">"HTTPS empfohlen. Zugangsdaten werden verschlüsselt auf dem Gerät gespeichert. Bei HTTP können Daten unverschlüsselt übertragen werden."</string>
+    <string name="nw_connect_and_load_content" formatted="false">"Verbinden und Inhalte laden"</string>
+    <string name="nw_enter_a_valid_address_or_select_a" formatted="false">"Bitte eine gültige Adresse oder Datei angeben."</string>
+    <string name="nw_enter_your_username_and_password" formatted="false">"Bitte Benutzername und Passwort eingeben."</string>
+    <string name="nw_enter_only_the_server_address_without_credentials" formatted="false">"Bitte nur die Serveradresse ohne Zugangsdaten oder URL-Parameter eingeben."</string>
+    <string name="nw_replace_provider" formatted="false">"Anbieter ersetzen?"</string>
+    <string name="nw_replace" formatted="false">"Ersetzen"</string>
+    <string name="nw_back_to_app" formatted="false">"Zurück zur App"</string>
+    <string name="nw_remove_provider" formatted="false">"Anbieter entfernen"</string>
+    <string name="nw_remove_provider_alt" formatted="false">"Anbieter entfernen?"</string>
+    <string name="nw_remove" formatted="false">"Entfernen"</string>
+    <string name="nw_unencrypted_connection" formatted="false">"Unverschlüsselte Verbindung"</string>
+    <string name="nw_connect" formatted="false">"Verbinden"</string>
+    <string name="nw_file_access_may_be_temporary" formatted="false">"Dateizugriff ist möglicherweise nur vorübergehend verfügbar."</string>
+    <string name="nw_the_playlist_contains_no_playable_entries" formatted="false">"Die Liste enthält keine abspielbaren Einträge."</string>
+    <string name="nw_sorting_and_preparing_content" formatted="false">"Inhalte werden sortiert und vorbereitet …"</string>
+    <string name="nw_refresh_incomplete" formatted="false">"Aktualisierung unvollständig"</string>
+    <string name="nw_your_previous_catalog_has_been_kept" formatted="false">"Der bisherige vollständige Katalog bleibt erhalten. "</string>
+    <string name="nw_could_not_securely_save_the_account" formatted="false">"Zugang konnte nicht sicher gespeichert werden."</string>
+    <string name="nw_catalog_still_available" formatted="false">"Katalog bleibt verfügbar"</string>
+    <string name="nw_refresh_failed_your_previous_catalog_has_been" formatted="false">"Aktualisierung nicht möglich. Der bisherige Katalog bleibt erhalten. "</string>
+    <string name="nw_try_again" formatted="false">"Erneut versuchen"</string>
+    <string name="nw_connection_failed" formatted="false">"Verbindung fehlgeschlagen"</string>
+    <string name="nw_import_cancelled" formatted="false">"Import abgebrochen."</string>
+    <string name="nw_choose_category" formatted="false">"Kategorie wählen"</string>
+    <string name="nw_live_tv" formatted="false">"Live-TV"</string>
+    <string name="nw_movies" formatted="false">"Filme"</string>
+    <string name="nw_series" formatted="false">"Serien"</string>
+    <string name="nw_favorites" formatted="false">"Favoriten"</string>
+    <string name="nw_search" formatted="false">"Suche"</string>
+    <string name="nw_titles" formatted="false">" Titel"</string>
+    <string name="nw_sports_calendar" formatted="false">"Sportkalender"</string>
+    <string name="nw_today_tomorrow" formatted="false">"Heute &amp; morgen"</string>
+    <string name="nw_loading_events" formatted="false">"Termine werden geladen …"</string>
+    <string name="nw_no_online_events_available" formatted="false">"Keine Online-Termine verfügbar"</string>
+    <string name="nw_football" formatted="false">"FUSSBALL"</string>
+    <string name="nw_today" formatted="false">"Heute"</string>
+    <string name="nw_tomorrow" formatted="false">"Morgen"</string>
+    <string name="nw_time_pending" formatted="false">"   ·   Uhrzeit offen"</string>
+    <string name="nw_time_suffix" formatted="false">" Uhr"</string>
+    <string name="nw_find_tv_coverage" formatted="false">"Übertragung im EPG suchen"</string>
+    <string name="nw_5_minutes_before_kickoff_remind_me" formatted="false">"5 Minuten vorher erinnern"</string>
+    <string name="nw_back" formatted="false">"Zurück"</string>
+    <string name="nw_unfollow" formatted="false">" · Entfolgen"</string>
+    <string name="nw_follow" formatted="false">" · Folgen"</string>
+    <string name="nw_searching_tv_guide" formatted="false">"Suche im TV-Programm …"</string>
+    <string name="nw_no_matching_broadcast_in_your_tv_guide" formatted="false">"Keine passende Übertragung im verfügbaren EPG"</string>
+    <string name="nw_possible_broadcasts" formatted="false">"Mögliche Übertragungen"</string>
+    <string name="nw_on_tv_today" formatted="false">"Heute im TV"</string>
+    <string name="nw_loading_tv_guide" formatted="false">"EPG wird geladen …"</string>
+    <string name="nw_1_broadcast" formatted="false">"1 Übertragung"</string>
+    <string name="nw_broadcasts" formatted="false">" Übertragungen"</string>
+    <string name="nw_no_sports_in_guide_check_source" formatted="false">"Keine Sporttermine im EPG   ·   Quelle prüfen"</string>
+    <string name="nw_now_until" formatted="false">"●  JETZT    ·    bis "</string>
+    <string name="nw_broadcast_ended" formatted="false">"Übertragung beendet"</string>
+    <string name="nw_more_events" formatted="false">"Weitere Termine  ›"</string>
+    <string name="nw_continue_watching_alt" formatted="false">"Weiterschauen"</string>
+    <string name="nw_favorite_channels" formatted="false">"Lieblingssender"</string>
+    <string name="nw_no_content_available_yet" formatted="false">"Noch keine Inhalte verfügbar."</string>
+    <string name="nw_refresh" formatted="false">"Aktualisieren"</string>
+    <string name="nw_sort" formatted="false">"Sortierung"</string>
+    <string name="nw_live_categories" formatted="false">"Live-Kategorien"</string>
+    <string name="nw_sort_movies" formatted="false">"Filme sortieren"</string>
+    <string name="nw_categories" formatted="false">"Kategorien"</string>
+    <string name="nw_live_tv_categories" formatted="false">"Live TV · Kategorien"</string>
+    <string name="nw_channels" formatted="false">" Sender  ·  "</string>
+    <string name="nw_provider" formatted="false">" · Anbieter"</string>
+    <string name="nw_titles_alt" formatted="false">" Titel  ·  "</string>
+    <string name="nw_no_content_available" formatted="false">"Keine Inhalte vorhanden."</string>
+    <string name="nw_no_dates_supplied_refresh_catalog" formatted="false">"Keine Hinzufügedaten · Katalog aktualisieren"</string>
+    <string name="nw_title_a_z" formatted="false">"Titel A–Z"</string>
+    <string name="nw_title_z_a" formatted="false">"Titel Z–A"</string>
+    <string name="nw_rating" formatted="false">"Bewertung"</string>
+    <string name="nw_all_categories" formatted="false">"‹  Alle Kategorien"</string>
+    <string name="nw_switch_category" formatted="false">"Kategorie wechseln"</string>
+    <string name="nw_items" formatted="false">" Einträge"</string>
+    <string name="nw_no_favorites_yet_open_a_title_and" formatted="false">"Noch keine Favoriten. Öffne einen Titel und wähle „Zu Favoriten“."</string>
+    <string name="nw_channels_alt" formatted="false">" Sender"</string>
+    <string name="nw_movies_series" formatted="false">"Filme &amp; Serien"</string>
+    <string name="nw_search_channels_movies_series_and_the_tv" formatted="false">"Durchsuche Sender, Filme und Serien."</string>
+    <string name="nw_title_or_category" formatted="false">"Titel oder Kategorie"</string>
+    <string name="nw_search_alt" formatted="false">"Suchen"</string>
+    <string name="nw_enter_a_search_term" formatted="false">"Gib einen Suchbegriff ein."</string>
+    <string name="nw_no_matching_catalog_entries" formatted="false">"Keine passenden Katalogeinträge."</string>
+    <string name="nw_matches" formatted="false">" Treffer"</string>
+    <string name="nw_channels_alt_alt" formatted="false">"Sender"</string>
+    <string name="nw_in_the_tv_guide" formatted="false">"Im TV-Programm"</string>
+    <string name="nw_up_to_20_results" formatted="false">"Bis zu 20 Treffer"</string>
+    <string name="nw_no_matching_content" formatted="false">"Keine passenden Inhalte vorhanden."</string>
+    <string name="nw_no_channels_available" formatted="false">"Keine Sender vorhanden."</string>
+    <string name="nw_series_alt" formatted="false">"SERIE"</string>
+    <string name="nw_episode" formatted="false">"FOLGE"</string>
+    <string name="nw_movie" formatted="false">"FILM"</string>
+    <string name="nw_remaining" formatted="false">"Noch "</string>
+    <string name="nw_min" formatted="false">" Min."</string>
+    <string name="nw_resume" formatted="false">"Fortsetzen"</string>
+    <string name="nw_show_all" formatted="false">"Alle\nanzeigen  ›"</string>
+    <string name="nw_show_all_alt" formatted="false">"Alle anzeigen"</string>
+    <string name="nw_no_epg_source_open_guide" formatted="false">"Keine EPG-Quelle · Programm öffnen"</string>
+    <string name="nw_no_listings_record" formatted="false">"Kein Programm · Aufnahme"</string>
+    <string name="nw_guide_unavailable" formatted="false">"EPG nicht erreichbar"</string>
+    <string name="nw_loading_guide" formatted="false">"Programm wird geladen …"</string>
+    <string name="nw_guide_and_recording" formatted="false">"Programm und Aufnahme · "</string>
+    <string name="nw_continue_watching_alt_alt" formatted="false">"WEITERSCHAUEN"</string>
+    <string name="nw_recommended" formatted="false">"EMPFOHLEN · "</string>
+    <string name="nw_open_channel" formatted="false">"▶  Sender öffnen"</string>
+    <string name="nw_view_details" formatted="false">"Details ansehen"</string>
+    <string name="nw_favorite" formatted="false">"★  Favorit"</string>
+    <string name="nw_add_to_favorites" formatted="false">"☆  Zu Favoriten"</string>
+    <string name="nw_loading_seasons" formatted="false">"Staffeln werden geladen …"</string>
+    <string name="nw_provider_details_unavailable" formatted="false">"Details des Anbieters waren nicht verfügbar."</string>
+    <string name="nw_back_to_overview" formatted="false">"‹  Zurück zur Übersicht"</string>
+    <string name="nw_rated" formatted="false">"Freigabe "</string>
+    <string name="nw_directed_by" formatted="false">"Regie "</string>
+    <string name="nw_resume_alt" formatted="false">"▶  Fortsetzen: "</string>
+    <string name="nw_resume_alt_alt" formatted="false">"▶  Fortsetzen"</string>
+    <string name="nw_play" formatted="false">"▶  Abspielen"</string>
+    <string name="nw_play_from_beginning" formatted="false">"Von Anfang an"</string>
+    <string name="nw_remove_from_favorites" formatted="false">"★  Aus Favoriten entfernen"</string>
+    <string name="nw_category" formatted="false">"Kategorie"</string>
+    <string name="nw_watch_trailer_on_youtube" formatted="false">"▶  Trailer auf YouTube öffnen"</string>
+    <string name="nw_no_browser_available" formatted="false">"Kein Browser verfügbar"</string>
+    <string name="nw_no_episodes_available_from_provider" formatted="false">"Keine Episoden vom Anbieter verfügbar."</string>
+    <string name="nw_tv_guide" formatted="false">"TV-Programm"</string>
+    <string name="nw_program_times_depend_on_your_provider_and" formatted="false">"Programmzeiten hängen vom Anbieter und dessen EPG ab."</string>
+    <string name="nw_guide_record" formatted="false">"EPG · Aufnehmen"</string>
+    <string name="nw_previous_channel" formatted="false">"‹  Vorheriger Sender"</string>
+    <string name="nw_next_channel" formatted="false">"Nächster Sender  ›"</string>
+    <string name="nw_more_from" formatted="false">"Mehr aus "</string>
+    <string name="nw_other" formatted="false">"Andere"</string>
+    <string name="nw_season" formatted="false">"Staffel "</string>
+    <string name="nw_all_seasons" formatted="false">"Alle Staffeln"</string>
+    <string name="nw_resume_alt_alt_alt" formatted="false">"Fortsetzen  ·  "</string>
+    <string name="nw_play_alt" formatted="false">"Abspielen"</string>
+    <string name="nw_automatic_source_active" formatted="false">"Automatische Quelle aktiv."</string>
+    <string name="nw_custom_source_active" formatted="false">"Eigene Quelle aktiv."</string>
+    <string name="nw_enter_an_xmltv_address_to_replace_the" formatted="false">" Gib eine XMLTV-Adresse ein, um das Programm für diesen Anbieter zu ersetzen."</string>
+    <string name="nw_automatic" formatted="false">"Automatisch"</string>
+    <string name="nw_save" formatted="false">"Speichern"</string>
+    <string name="nw_http_or_https_address_required" formatted="false">"HTTP- oder HTTPS-Adresse erforderlich"</string>
+    <string name="nw_could_not_securely_save_the_source" formatted="false">"Quelle konnte nicht sicher gespeichert werden."</string>
+    <string name="nw_guide" formatted="false">"Programm"</string>
+    <string name="nw_watch" formatted="false">"Ansehen"</string>
+    <string name="nw_stop_series_rule" formatted="false">"Serienregel beenden"</string>
+    <string name="nw_record_series" formatted="false">"Serie aufnehmen"</string>
+    <string name="nw_multiview_catch_up" formatted="false">"Multiview &amp; Archiv"</string>
+    <string name="nw_record" formatted="false">"Aufnehmen"</string>
+    <string name="nw_schedule_recording" formatted="false">"Aufnahme planen"</string>
+    <string name="nw_multiview_up_to_4_channels" formatted="false">"Multiview · bis zu 4 Sender"</string>
+    <string name="nw_days" formatted="false">" Tage"</string>
+    <string name="nw_no_archive_reported" formatted="false">"kein Archiv gemeldet"</string>
+    <string name="nw_no_xtream_archive_for_this_channel" formatted="false">"Kein Xtream-Archiv für diesen Sender"</string>
+    <string name="nw_loading_archive" formatted="false">"Archiv wird geladen …"</string>
+    <string name="nw_no_past_programs_available" formatted="false">"Keine vergangenen Sendungen verfügbar"</string>
+    <string name="nw_catch_up" formatted="false">"Mediathek · "</string>
+    <string name="nw_archive_unavailable" formatted="false">"Archiv nicht erreichbar"</string>
+    <string name="nw_record_now" formatted="false">"Jetzt aufnehmen"</string>
+    <string name="nw_no_listings_for_this_channel_check_the" formatted="false">"Kein Programm für diesen Sender. Prüfe die EPG-Quelle und die Senderkennung."</string>
+    <string name="nw_guide_unavailable_check_your_connection_and_source" formatted="false">"EPG nicht erreichbar. Prüfe die Quelle und die Verbindung."</string>
+    <string name="nw_guide_alt" formatted="false">"Programm · "</string>
+    <string name="nw_now" formatted="false">"Jetzt  ·  "</string>
+    <string name="nw_tv_options" formatted="false">"TV-Optionen"</string>
+    <string name="nw_no_valid_stream_address" formatted="false">"Keine gültige Stream-Adresse vorhanden."</string>
+    <string name="nw_exit_nightwave" formatted="false">"NightWave schließen?"</string>
+    <string name="nw_do_you_want_to_close_the_app" formatted="false">"Möchtest du die App wirklich verlassen?"</string>
+    <string name="nw_stay" formatted="false">"Hier bleiben"</string>
+    <string name="nw_default" formatted="false">"Standard"</string>
+    <string name="nw_fast_startup" formatted="false">"Kurze Startzeit"</string>
+    <string name="nw_stable_playback" formatted="false">"Stabile Wiedergabe"</string>
+    <string name="nw_german" formatted="false">"Deutsch"</string>
+    <string name="nw_english" formatted="false">"Englisch"</string>
+    <string name="nw_french" formatted="false">"Französisch"</string>
+    <string name="nw_italian" formatted="false">"Italienisch"</string>
+    <string name="nw_spanish" formatted="false">"Spanisch"</string>
+    <string name="nw_turkish" formatted="false">"Türkisch"</string>
+    <string name="nw_off" formatted="false">"Aus"</string>
+    <string name="nw_source_blocked" formatted="false">"Quelle gesperrt"</string>
+    <string name="nw_buffer_profile" formatted="false">"Pufferprofil"</string>
+    <string name="nw_preferred_audio_language" formatted="false">"Bevorzugte Audiosprache"</string>
+    <string name="nw_subtitles" formatted="false">"Untertitel"</string>
+    <string name="nw_text_size" formatted="false">"Schriftgröße"</string>
+    <string name="nw_text_color" formatted="false">"Schriftfarbe"</string>
+    <string name="nw_small" formatted="false">"Klein"</string>
+    <string name="nw_large" formatted="false">"Groß"</string>
+    <string name="nw_white" formatted="false">"Weiß"</string>
+    <string name="nw_yellow" formatted="false">"Gelb"</string>
+    <string name="nw_autoplay_next_episode" formatted="false">"Nächste Folge automatisch  ·  "</string>
+    <string name="nw_on" formatted="false">"Ein"</string>
+    <string name="nw_playback_settings_apply_on_next_start" formatted="false">"Wiedergabe ab dem nächsten Start"</string>
+    <string name="nw_done" formatted="false">"Fertig"</string>
+    <string name="nw_stretch" formatted="false">"Strecken"</string>
+    <string name="nw_aspect_ratio" formatted="false">"Bildformat"</string>
+    <string name="nw_audio_track" formatted="false">"Audiospur"</string>
+    <string name="nw_aspect_ratio_alt" formatted="false">"Bildformat   ·   "</string>
+    <string name="nw_video_quality" formatted="false">"Videoqualität"</string>
+    <string name="nw_stream_information" formatted="false">"Stream-Informationen"</string>
+    <string name="nw_open_externally" formatted="false">"Extern öffnen"</string>
+    <string name="nw_speed" formatted="false">"Geschwindigkeit"</string>
+    <string name="nw_channels_and_episodes" formatted="false">"Sender und Folgen"</string>
+    <string name="nw_sleep_timer" formatted="false">"Schlaf-Timer"</string>
+    <string name="nw_playback_defaults" formatted="false">"Wiedergabe-Standards"</string>
+    <string name="nw_set_intro_and_credits" formatted="false">"Intro und Abspann festlegen"</string>
+    <string name="nw_no_video" formatted="false">"Kein Bild"</string>
+    <string name="nw_no_audio" formatted="false">"Kein Ton"</string>
+    <string name="nw_buffer" formatted="false">"Puffer   ·   "</string>
+    <string name="nw_pause_playback" formatted="false">"Wiedergabe pausieren"</string>
+    <string name="nw_15_minutes" formatted="false">"15 Minuten"</string>
+    <string name="nw_30_minutes" formatted="false">"30 Minuten"</string>
+    <string name="nw_45_minutes" formatted="false">"45 Minuten"</string>
+    <string name="nw_60_minutes" formatted="false">"60 Minuten"</string>
+    <string name="nw_90_minutes" formatted="false">"90 Minuten"</string>
+    <string name="nw_timer_off" formatted="false">"Timer aus"</string>
+    <string name="nw_pause_in" formatted="false">"Pause in "</string>
+    <string name="nw_minutes" formatted="false">" Minuten"</string>
+    <string name="nw_channels_alt_alt_alt" formatted="false">" Kanäle"</string>
+    <string name="nw_no_tracks_available" formatted="false">" · Keine Spuren verfügbar"</string>
+    <string name="nw_audio" formatted="false">"Tonspur"</string>
+    <string name="nw_timeshift" formatted="false">"Zeitversatz"</string>
+    <string name="nw_video_audio_and_subtitle_settings" formatted="false">"Einstellungen für Bild, Ton und Untertitel"</string>
+    <string name="nw_stream_unavailable_try_again" formatted="false">"Stream nicht verfügbar · Erneut versuchen"</string>
+    <string name="nw_unknown_video_format" formatted="false">"Bildformat unbekannt"</string>
+    <string name="nw_back_30_seconds" formatted="false">"30 Sekunden zurück"</string>
+    <string name="nw_forward_10_seconds" formatted="false">"10 Sekunden vor"</string>
+    <string name="nw_go_live" formatted="false">"Zur Live-Position"</string>
+    <string name="nw_timeshift_alt" formatted="false">" · Zeitversatz"</string>
+    <string name="nw_this_stream_has_no_seekable_live_window" formatted="false">"Kein spulbares Live-Fenster vom Anbieter."</string>
+    <string name="nw_estimated_end_at_normal_speed" formatted="false">"Voraussichtliches Ende bei normaler Geschwindigkeit · "</string>
+    <string name="nw_duration_unavailable" formatted="false">"Laufzeit nicht verfügbar"</string>
+    <string name="nw_series_alt_alt" formatted="false">"SERIE   ·   "</string>
+    <string name="nw_movie_alt" formatted="false">"FILM   ·   "</string>
+    <string name="nw_back_alt" formatted="false">"‹ Zurück"</string>
+    <string name="nw_previous_episode" formatted="false">"‹  Vorherige Folge"</string>
+    <string name="nw_next_episode" formatted="false">"Nächste Folge  ›"</string>
+    <string name="nw_previous_episode_alt" formatted="false">"Vorherige Folge"</string>
+    <string name="nw_previous_channel_alt" formatted="false">"Vorheriger Sender"</string>
+    <string name="nw_next_episode_alt" formatted="false">"Nächste Folge"</string>
+    <string name="nw_next_channel_alt" formatted="false">"Nächster Sender"</string>
+    <string name="nw_intro_and_credits" formatted="false">"Intro und Abspann"</string>
+    <string name="nw_intro_starts_at" formatted="false">"Intro beginnt bei "</string>
+    <string name="nw_intro_ends_at" formatted="false">"Intro endet bei "</string>
+    <string name="nw_reset_intro" formatted="false">"Intro zurücksetzen  ·  "</string>
+    <string name="nw_credits_start_at" formatted="false">"Abspann beginnt bei "</string>
+    <string name="nw_reset_credits" formatted="false">"Abspann zurücksetzen"</string>
+    <string name="nw_remaining_alt" formatted="false">" Restzeit"</string>
+    <string name="nw_the_end_must_be_after_the_start" formatted="false">"Das Ende muss nach dem Anfang liegen."</string>
+    <string name="nw_set_this_in_the_final_quarter_of" formatted="false">"Bitte im letzten Viertel der Folge markieren."</string>
+    <string name="nw_markers_removed" formatted="false">"Marken entfernt"</string>
+    <string name="nw_saved_for_this_profile_and_series" formatted="false">"Für dieses Profil und diese Serie gespeichert"</string>
+    <string name="nw_skip_intro" formatted="false">"Intro überspringen  ›"</string>
+    <string name="nw_playlist" formatted="false">"Wiedergabeliste"</string>
+    <string name="nw_use_external_video_player" formatted="false">"Externen Videoplayer verwenden?"</string>
+    <string name="nw_select_player" formatted="false">"Player auswählen"</string>
+    <string name="nw_choose_video_player" formatted="false">"Videoplayer auswählen"</string>
+    <string name="nw_no_compatible_external_video_player_available" formatted="false">"Kein kompatibler externer Videoplayer verfügbar."</string>
+    <string name="nw_account_saved" formatted="false">"Zugang gespeichert"</string>
+    <string name="nw_no_account" formatted="false">"Kein Zugang"</string>
+    <string name="nw_local_file" formatted="false">"Lokale Datei"</string>
+    <string name="nw_privacy" formatted="false">"Datenschutz · "</string>
+    <string name="nw_privacy_notice" formatted="false">"Datenschutzhinweise"</string>
+    <string name="nw_disable_http" formatted="false">"HTTP deaktivieren"</string>
+    <string name="nw_allow_http" formatted="false">"HTTP zulassen …"</string>
+    <string name="nw_erase_all_app_data" formatted="false">"Alle App-Daten löschen …"</string>
+    <string name="nw_your_data" formatted="false">"Deine Daten"</string>
+    <string name="nw_disable_http_alt" formatted="false">"HTTP ausschalten?"</string>
+    <string name="nw_enable_insecure_http" formatted="false">"Unsicheres HTTP aktivieren?"</string>
+    <string name="nw_disable" formatted="false">"Ausschalten"</string>
+    <string name="nw_allow_http_alt" formatted="false">"HTTP erlauben"</string>
+    <string name="nw_stop_recording_first" formatted="false">"Bitte Aufnahme zuerst beenden"</string>
+    <string name="nw_permanently_erase_all_local_data" formatted="false">"Alle lokalen Daten unwiderruflich löschen?"</string>
+    <string name="nw_all_providers_profiles_pin_favorites_settings_recordings" formatted="false">"Alle Anbieter, Profile, PIN, Favoriten, Einstellungen, Aufnahmen und Timer werden entfernt. Die App wird geschlossen."</string>
+    <string name="nw_delete_all" formatted="false">"Alles löschen"</string>
+    <string name="nw_erase_in_android_settings" formatted="false">"Bitte in den Android-Einstellungen löschen"</string>
+    <string name="nw_set_up_another_provider" formatted="false">"Weiteren Anbieter einrichten"</string>
+    <string name="nw_provider_alt" formatted="false">"Anbieter "</string>
+    <string name="nw_online_sports_calendar_espn_and_thesportsdb" formatted="false">"Online-Sportkalender · ESPN und TheSportsDB"</string>
+    <string name="nw_sports_from_tv_guide" formatted="false">"Sport aus dem EPG"</string>
+    <string name="nw_recommendation" formatted="false">"Empfehlung"</string>
+    <string name="nw_home_screen_sections" formatted="false">"Startseite · Bereiche"</string>
+    <string name="nw_main_profile" formatted="false">"Hauptprofil"</string>
+    <string name="nw_profile_name" formatted="false">"Profilname"</string>
+    <string name="nw_create_profile" formatted="false">"Profil erstellen"</string>
+    <string name="nw_rename_profile" formatted="false">"Profil umbenennen"</string>
+    <string name="nw_enter_a_name" formatted="false">"Bitte einen Namen eingeben"</string>
+    <string name="nw_name_already_taken" formatted="false">"Name bereits vergeben"</string>
+    <string name="nw_choose_profile" formatted="false">"Profil wählen"</string>
+    <string name="nw_edit_profile" formatted="false">"Profil bearbeiten"</string>
+    <string name="nw_add_profile" formatted="false">"+ Profil hinzufügen"</string>
+    <string name="nw_updates_via_github" formatted="false">"Updates über GitHub"</string>
+    <string name="nw_check_now" formatted="false">"Jetzt prüfen"</string>
+    <string name="nw_disable_daily_check" formatted="false">"Tägliche Prüfung ausschalten"</string>
+    <string name="nw_check_daily_on_startup" formatted="false">"Täglich beim Start prüfen"</string>
+    <string name="nw_checking_github" formatted="false">"Prüfe GitHub …"</string>
+    <string name="nw_available" formatted="false">" verfügbar"</string>
+    <string name="nw_download_and_verify_the_signed_apk_from" formatted="false">"Signierte APK von GitHub laden und prüfen? Android fragt vor der Installation nach."</string>
+    <string name="nw_download" formatted="false">"Herunterladen"</string>
+    <string name="nw_later" formatted="false">"Später"</string>
+    <string name="nw_update_check_failed" formatted="false">"Updateprüfung fehlgeschlagen"</string>
+    <string name="nw_downloading_and_verifying_update" formatted="false">"Update wird geladen und geprüft …"</string>
+    <string name="nw_allow_installation" formatted="false">"Installation erlauben"</string>
+    <string name="nw_allow_nightwave_as_an_installation_source_and" formatted="false">"Erlaube NightWave als Installationsquelle und wähle anschließend erneut „Jetzt prüfen“."</string>
+    <string name="nw_installation_unavailable_on_this_device" formatted="false">"Installation auf diesem Gerät nicht verfügbar"</string>
+    <string name="nw_download_or_verification_failed_nothing_installed" formatted="false">"Download oder Prüfung fehlgeschlagen. Keine Installation."</string>
+    <string name="nw_encrypted_backup" formatted="false">"Verschlüsselte Sicherung"</string>
+    <string name="nw_no_file_picker_available" formatted="false">"Keine Dateiauswahl verfügbar"</string>
+    <string name="nw_at_least_12_characters" formatted="false">"Mindestens 12 Zeichen"</string>
+    <string name="nw_backup_password" formatted="false">"Backup-Passwort"</string>
+    <string name="nw_back_up" formatted="false">"Sichern"</string>
+    <string name="nw_import" formatted="false">"Importieren"</string>
+    <string name="nw_backup_operation_successful" formatted="false">"Sicherung erfolgreich"</string>
+    <string name="nw_check_the_file_or_password" formatted="false">"Datei oder Passwort prüfen"</string>
+    <string name="nw_library" formatted="false">"BIBLIOTHEK"</string>
+    <string name="nw_ok_preview_guide" formatted="false">"OK   Vorschau     ›   Programm"</string>
+    <string name="nw_ok_to_preview_right_for_guide" formatted="false">", OK für Vorschau, rechts zum Programm"</string>
+    <string name="nw_no_program_in_this_time_range" formatted="false">"Keine Sendung in diesem Zeitraum"</string>
+    <string name="nw_record_now_alt" formatted="false">"Jetzt aufnehmen · "</string>
+    <string name="nw_120_minutes" formatted="false">"120 Minuten"</string>
+    <string name="nw_recording_duration_must_be_between_zero_and" formatted="false">"Aufnahmedauer muss zwischen 0 und 6 Stunden liegen."</string>
+    <string name="nw_from_now" formatted="false">"Ab jetzt"</string>
+    <string name="nw_end" formatted="false">" · Ende "</string>
+    <string name="nw_stop_automatic_scheduling_existing_timers_will_remain" formatted="false">"Automatische Planung beenden? Bereits geplante Timer bleiben erhalten."</string>
+    <string name="nw_record_all_future_broadcasts_with_this_exact" formatted="false">"Alle künftigen Sendungen mit genau diesem Titel auf "</string>
+    <string name="nw_stop" formatted="false">"Beenden"</string>
+    <string name="nw_enable" formatted="false">"Aktivieren"</string>
+    <string name="nw_series_rule_removed" formatted="false">"Serienregel entfernt"</string>
+    <string name="nw_allow_alarms_and_reminders_first" formatted="false">"Bitte zuerst Alarme und Erinnerungen erlauben"</string>
+    <string name="nw_series_rule_active" formatted="false">"Serienregel aktiv"</string>
+    <string name="nw_enable_a_series_rule_in_the_tv" formatted="false">"Serienregeln im EPG bei einer Sendung aktivieren"</string>
+    <string name="nw_delete_rule_existing_timers_will_remain" formatted="false">"Regel löschen? Bestehende Timer bleiben erhalten."</string>
+    <string name="nw_delete" formatted="false">"Löschen"</string>
+    <string name="nw_alarms_and_reminders" formatted="false">"Alarme und Erinnerungen"</string>
+    <string name="nw_nightwave_needs_this_permission_to_start_on" formatted="false">"Für einen pünktlichen Start benötigt NightWave diese Freigabe. Danach bitte die Sendung erneut auswählen."</string>
+    <string name="nw_scheduling_unavailable_on_this_device" formatted="false">"Zeitplanung auf diesem Gerät nicht verfügbar."</string>
+    <string name="nw_another_recording_overlaps" formatted="false">"Eine andere Aufnahme überschneidet sich."</string>
+    <string name="nw_recording_scheduled" formatted="false">"Aufnahme geplant · "</string>
+    <string name="nw_recording_starting" formatted="false">"Aufnahme startet"</string>
+    <string name="nw_could_not_start_recording" formatted="false">"Aufnahme konnte nicht gestartet werden."</string>
+    <string name="nw_no_recordings_open_the_guide_next_to" formatted="false">"Keine Aufnahmen. Öffne EPG neben einem Sender."</string>
+    <string name="nw_missed" formatted="false">"Verpasst"</string>
+    <string name="nw_interrupted" formatted="false">"Unterbrochen"</string>
+    <string name="nw_stop_recording" formatted="false">"Aufnahme beenden"</string>
+    <string name="nw_cannot_read_recording" formatted="false">"Aufnahme nicht lesbar."</string>
+    <string name="nw_delete_recording_and_timer" formatted="false">"Aufnahme und Planung löschen?"</string>
+    <string name="nw_stop_recording_first_alt" formatted="false">"Bitte zuerst die Aufnahme beenden."</string>
+    <string name="nw_could_not_delete_file" formatted="false">"Datei konnte nicht gelöscht werden."</string>
+    <string name="nw_scheduled" formatted="false">"Geplant"</string>
+    <string name="nw_recording" formatted="false">"Aufnahme läuft"</string>
+    <string name="nw_saved" formatted="false">"Gespeichert"</string>
+    <string name="nw_a_recording_is_already_in_progress" formatted="false">"Bereits eine Aufnahme aktiv"</string>
+    <string name="nw_tv_recordings" formatted="false">"TV-Aufnahmen"</string>
+    <string name="nw_nightwave_recording" formatted="false">"NightWave · Aufnahme"</string>
+    <string name="nw_recording_tv" formatted="false">"TV-Aufnahme läuft"</string>
+    <string name="nw_could_not_start" formatted="false">"Start nicht möglich"</string>
+    <string name="nw_error_check_stream_or_storage" formatted="false">"Fehler · Stream oder Speicher prüfen"</string>
+    <string name="nw_partial_recording" formatted="false">"Teilaufnahme"</string>
+    <string name="nw_recording_alt" formatted="false">"Aufnahme · "</string>
+    <string name="nw_locked_channel" formatted="false">"Gesperrter Sender"</string>
+    <string name="nw_unlock" formatted="false">"Sperre aufheben"</string>
+    <string name="nw_lock" formatted="false">"Sperre einrichten"</string>
+    <string name="nw_channel_lock" formatted="false">"Senderschutz"</string>
+    <string name="nw_change_pin" formatted="false">"PIN ändern"</string>
+    <string name="nw_remove_all_locks_and_pin" formatted="false">"Alle Sperren und PIN entfernen"</string>
+    <string name="nw_remove_all_channel_locks" formatted="false">"Alle Sendersperren entfernen?"</string>
+    <string name="nw_new_pin_4_to_8_digits" formatted="false">"Neue PIN · 4 bis 8 Ziffern"</string>
+    <string name="nw_this_pin_applies_to_all_locked_channels" formatted="false">"Diese PIN gilt für alle gesperrten Sender auf diesem Gerät. Es gibt keine Wiederherstellung."</string>
+    <string name="nw_wait" formatted="false">"Bitte "</string>
+    <string name="nw_seconds" formatted="false">" Sekunden warten"</string>
+    <string name="nw_at_least_four_digits" formatted="false">"Mindestens vier Ziffern"</string>
+    <string name="nw_confirm_pin" formatted="false">"PIN bestätigen"</string>
+    <string name="nw_pin_mismatch" formatted="false">"PIN stimmt nicht überein"</string>
+    <string name="nw_locked_for_30_seconds" formatted="false">"30 Sekunden gesperrt"</string>
+    <string name="nw_wrong_pin" formatted="false">"Falsche PIN"</string>
+    <string name="nw_pin_verification_unavailable" formatted="false">"PIN-Prüfung nicht verfügbar"</string>
+    <string name="nw_2_4_channels_one_stream_and_decoder" formatted="false">"2–4 Sender · je ein Stream und Decoder"</string>
+    <string name="nw_up_to_four_channels" formatted="false">"Maximal vier Sender"</string>
+    <string name="nw_choose_at_least_two_channels" formatted="false">"Mindestens zwei Sender wählen"</string>
+    <string name="nw_stream_or_decoder_unavailable" formatted="false">" · Stream oder Decoder nicht verfügbar"</string>
+    <string name="nw_multiview_unavailable_on_this_device" formatted="false">"Multiview auf diesem Gerät nicht verfügbar"</string>
+    <string name="nw_no_image_picker_available" formatted="false">"Keine Bildauswahl verfügbar"</string>
+    <string name="nw_invalid_tv_code_crop_closer_to_the" formatted="false">"Kein gültiger TV-Code. Foto enger zuschneiden."</string>
+    <string name="nw_server_or_m3u_link" formatted="false">"Server oder M3U-Link"</string>
+    <string name="nw_user_leave_blank_for_m3u" formatted="false">"Benutzer · leer für M3U"</string>
+    <string name="nw_send_to_tv" formatted="false">"An TV "</string>
+    <string name="nw_use_only_codes_you_just_generated_on" formatted="false">"Nur eigene, gerade am TV erzeugte Codes verwenden. Lösche das Foto danach."</string>
+    <string name="nw_send_encrypted" formatted="false">"Verschlüsselt senden"</string>
+    <string name="nw_confirm_on_tv" formatted="false">"Am Fernseher bestätigen"</string>
+    <string name="nw_transfer_failed_check_code_and_details" formatted="false">"Übertragung fehlgeschlagen. Code und Eingaben prüfen."</string>
+    <string name="nw_event_already_started" formatted="false">"Termin bereits begonnen"</string>
+    <string name="nw_select_reminder_again_after_granting_permission" formatted="false">"Nach Freigabe bitte erneut erinnern wählen"</string>
+    <string name="nw_reminder" formatted="false">"Erinnerung · "</string>
+    <string name="nw_reminder_scheduled_android_may_delay_delivery" formatted="false">"Erinnerung geplant · Android kann sie verzögern"</string>
+    <string name="nw_kickoff" formatted="false">"Spielbeginn"</string>
+    <string name="nw_starts" formatted="false">"Beginn · "</string>
+    <string name="nw_recommended_alt" formatted="false">"Empfohlen"</string>
+    <string name="nw_recently_added" formatted="false">"Neu hinzugefügt"</string>
+    <string name="nw_provider_alt_alt" formatted="false">"Anbieter"</string>
+    <string name="nw_categories_a_z" formatted="false">"Kategorien A–Z"</string>
+    <string name="nw_categories_z_a" formatted="false">"Kategorien Z–A"</string>
+    <string name="nw_most_channels" formatted="false">"Meiste Sender"</string>
+    <string name="nw_top_movies" formatted="false">"Top Filme"</string>
+    <string name="nw_by_rating" formatted="false">"Nach Bewertung"</string>
+    <string name="nw_next" formatted="false">"Danach   "</string>
+    <string name="nw_next_alt" formatted="false">"\nDanach   "</string>
+    <string name="nw_loading" formatted="false">"Laden"</string>
+    <string name="nw_photograph_this_code_with_your_android_phone" formatted="false">"Am Android-Handy diesen Code fotografieren. In NightWave unter Mit Handy einrichten das Foto öffnen. Beide Geräte müssen im selben Heimnetz sein. Foto privat halten und danach löschen."</string>
+    <string name="nw_use_the_same_home_network_on_your" formatted="false">"Handy und TV müssen im selben Heimnetz sein. Scanne den Code mit der Handy-Kamera, wähle Xtream oder M3U und sende die Daten. Bestätige anschließend am TV. Die lokale HTTP-Verbindung ist unverschlüsselt; nutze nur dein vertrauenswürdiges Heimnetz."</string>
+    <string name="nw_replacing_this_account_deletes_its_recordings_timers" formatted="false">"Beim Ersetzen werden auch Aufnahmen, Timer und Favoriten dieses Zugangs gelöscht. Über Anbieter wechseln kannst du einen zusätzlichen Zugang anlegen."</string>
+    <string name="nw_all_recordings_timers_credentials_catalog_entries_favorites" formatted="false">"Auch alle Aufnahmen und Timer dieses Anbieters, Zugangsdaten, Katalog, Favoriten und Wiedergabefortschritt werden auf diesem Gerät gelöscht."</string>
+    <string name="nw_this_provider_uses_http_credentials_and_streams" formatted="false">"Dieser Anbieter verwendet HTTP. Deine Zugangsdaten und Streams können unverschlüsselt übertragen werden. HTTP für diesen Anbieter erlauben? Du kannst dies im Datenschutz wieder abschalten."</string>
+    <string name="nw_the_stream_address_may_contain_your_provider" formatted="false">"Die Stream-Adresse kann Anbieter-Zugangsdaten enthalten. Nur an eine vertrauenswürdige, auf deinem Gerät installierte Player-App weitergeben. Der Fortschritt im externen Player wird nicht in NightWave gespeichert."</string>
+    <string name="nw_accounts_and_the_catalog_are_encrypted_on" formatted="false">"Zugänge und Katalog werden auf dem Gerät verschlüsselt. Profile, Verlauf, Favoriten, Bildcache und TV-Aufnahmen bleiben lokal. Alle Profile teilen die Anbieter und Aufnahmen.\n\nBeim Laden sehen Anbieter, Stream-, EPG- und Bildserver deine IP-Adresse. Adressen können Zugangsdaten enthalten. Externe Player erhalten die vollständige Stream-Adresse.\n\nDer Sportkalender ist standardmäßig aktiv. Er lädt Termine, Ergebnisse und Bilder von ESPN und TheSportsDB. Unter Einstellungen → Startseite kannst du ihn ausschalten. Die optionale Updateprüfung kontaktiert GitHub. Trailer öffnen YouTube. Diese Dienste sehen die IP-Adresse. Es werden keine Anbieterzugänge an den Kalender oder den Update-Dienst gesendet.\n\nAlle App-Daten löschen entfernt auch Aufnahmen. Exportierte Dateien bleiben erhalten. Die Browser-Kopplung ist unverschlüsselt. Verwende nach Möglichkeit die verschlüsselte Android-Kopplung."</string>
+    <string name="nw_applies_to_all_accounts_streams_images_and" formatted="false">"Gilt für diesen Zugang einschließlich Streams, Bildern und EPG. Über HTTP können Dritte im Netzwerk Passwörter mitlesen und Inhalte verändern. Laufende Aufnahmen müssen vorher beendet werden."</string>
+    <string name="nw_profiles_playback_preferences_favorites_and_progress_for" formatted="false">"Profile, Wiedergabeeinstellungen, Favoriten und Fortschritt des aktuellen Anbieterplatzes. Ohne Passwörter, Zugänge, PIN und Aufnahmen. Import führt die Daten zusammen und überschreibt gleichnamige Einträge."</string>
+    <string name="nw_recording_needs_storage_and_a_stream_connection" formatted="false">"\n\nDie Aufnahme benötigt Speicherplatz und eine Stream-Verbindung. Eine laufende Vorschau wird bei Sofortaufnahme geschlossen. Nur für unverschlüsselte TS-Streams und HLS mit TS-Segmenten."</string>
+    <string name="nw_including_repeats_nightwave_checks_the_guide_at" formatted="false">" aufnehmen, auch Wiederholungen? NightWave prüft das EPG beim Start und beim Öffnen des Programms. Bei Konflikten bleibt der erste Timer bestehen."</string>
+    <string name="nw_empty" formatted="false">" · leer"</string>
+    <string name="nw_is_up_to_date" formatted="false">" ist aktuell"</string>
+    <string name="nw_time_suffix_alt" formatted="false">" senden"</string>
+    <string name="nw_unlock_category" formatted="false">"Kategorie entsperren"</string>
+    <string name="nw_lock_category" formatted="false">"Kategorie sperren"</string>
+    <string name="nw_unlock_channel" formatted="false">"Sender entsperren"</string>
+    <string name="nw_lock_channel" formatted="false">"Sender sperren"</string>
+    <string name="nw_third_party_licenses" formatted="false">"Lizenzhinweise"</string>
+    <string name="nw_sports_calendar_on_espn_and_thesportsdb_receive" formatted="false">"Sportkalender aktiv · ESPN und TheSportsDB erhalten deine IP-Adresse. Unter Einstellungen → Startseite ausschaltbar."</string>
+    <string name="nw_disable_sports_calendar" formatted="false">"Sportkalender deaktivieren"</string>
+</resources>

@@ -18,4 +18,7 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/wrapper-validation@v4
+      - run: bash gradlew --console=plain :app:dependencies --configuration releaseRuntimeClasspath > runtime.txt
+      - shell: pwsh
+        run: ./tests/check-release-dependencies.ps1 -Report runtime.txt
       - run: bash gradlew --no-daemon testDebugUnitTest lintRelease assembleRelease

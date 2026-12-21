@@ -1,11 +1,25 @@
-# NightWave IPTV · Version 1.4.0
+# NightWave IPTV · 1.4.1 Public Beta
+
+[Download the signed APK](https://github.com/fhck4fdsdd-hub/IPTV/releases/tag/v1.4.1) · [Report a bug](https://github.com/fhck4fdsdd-hub/IPTV/issues/new/choose) · [Privacy](PRIVACY.md) · [Third-party notices](app/src/main/assets/licenses.txt)
+
+NightWave is a remote-friendly player for Android 8+, Android TV and compatible Fire TV devices. Bring your own authorized M3U playlist or Xtream account. No channels, movies, subscriptions or login details are included.
+
+### Try the beta
+
+1. Install the signed APK over your existing NightWave installation. Stop if Android reports a signature mismatch. Uninstalling deletes local data. The in-app updater checks stable releases only.
+2. Select your source and connect over HTTPS. If your provider requires insecure HTTP, review the warning for that provider. Previous device-wide HTTP permissions do not carry over.
+3. Use the left arrow to open the library. Browse the guide, search for programs or try Multiview if your device and account support multiple simultaneous streams.
+
+The interface follows the device language, with German and English available. **The sports calendar is on by default.** It contacts ESPN and TheSportsDB. You can turn it off during setup or in Settings → Home screen. An existing opt-out is respected. Scores may be delayed and broadcast matches are suggestions.
+
+Feedback on remote navigation, startup time and playback on real devices is welcome. Please include the device model, OS and steps to reproduce. Never share credentials, QR codes, playlist links or unredacted logs.
 
 ## Änderungen und Einrichtung ab 1.4
 
-- **HTTPS als Standard**. Für ältere HTTP-Anbieter muss unter Datenschutz & Sicherheit ausdrücklich HTTP zugelassen werden. Die Ausnahme gilt geräteweit auch für Streams, EPG und Bilder. Bei einer Aktualisierung kann eine erneute Bestätigung notwendig sein.
+- **HTTPS als Standard**. Die HTTP-Ausnahme gilt ab 1.4.1 für den jeweiligen Anbieter einschließlich Streams, EPG und Bildern. Frühere geräteweite Freigaben müssen neu bestätigt werden.
 - **Android-Handy koppeln**. Am TV unter „Mit Handy einrichten“ den verschlüsselten Code anzeigen. Auf einem zweiten Android-Gerät den Code fotografieren und in NightWave bei der Einrichtung über „Foto des TV-Codes öffnen“ auswählen. Nur eigene Codes verwenden. Der Code enthält einen einmaligen Schlüssel. Foto privat halten und anschließend löschen. Die Browseralternative ist unverschlüsselt.
 - **Anbieter wechseln**. Acht getrennte Plätze mit eigenen Katalogen und Profilverläufen. Entfernen und Ersetzen löscht auch zugehörige Timer und Aufnahmen. Alle Profile teilen sich die Anbieter. Verschlüsselte Backups übertragen Profilnamen, Wiedergabeoptionen, Favoriten und Fortschritt des aktuellen Platzes. Sie enthalten keine Zugangsdaten, PINs oder Videos. Das Backup-Passwort ist nicht wiederherstellbar.
-- **Aktuelles**. Unter Einstellungen → Startseite lassen sich Bereiche auswählen. Der optionale Online-Sportkalender kontaktiert ESPN und TheSportsDB. Daten und Logos können unvollständig oder verzögert sein. Die Zuordnung zum EPG ist ein Vorschlag. Vor einer Aufnahme Sender und Uhrzeit prüfen.
+- **Aktuelles**. Der Online-Sportkalender ist standardmäßig aktiv und kontaktiert ESPN und TheSportsDB. Eine gespeicherte Abwahl bleibt erhalten. Du kannst ihn bei der Einrichtung und unter Einstellungen → Startseite ausschalten. Daten und Logos können unvollständig oder verzögert sein. Die Zuordnung zum EPG ist ein Vorschlag. Vor einer Aufnahme Sender und Uhrzeit prüfen.
 - **Live-TV**. Unter EPG → TV-Optionen gibt es Multiview (2–4 Verbindungen und ausreichend Decoder erforderlich) und, nach einer Katalogaktualisierung, Xtream-Catch-up bei Sendern mit Archiv. Die Zeitversatzfunktion nutzt das verfügbare Spulfenster des Streams. Serienregeln suchen beim App-Start und Öffnen des Senderprogramms nach identischen Titeln auf demselben Sender. Wiederholungen sind möglich. Gesperrte Sender werden bei der automatischen Planung übersprungen. Bei Überschneidungen hat der bestehende Timer Vorrang.
 - **Updates**. Unter Einstellungen → Updates manuell oder optional täglich beim Start nach regulären GitHub-Releases suchen. Die App prüft Download-Adresse, SHA-256, Paketnamen, Version und Signatur. Android entscheidet über die Installation. Das erste Update auf 1.4.0 erfolgt manuell.
 

@@ -38,7 +38,7 @@ final class Guide {
             String line=label(p.start,p.end,p.title);
             if(p.current(now) || p.start==0){
                 if(first.isEmpty())first=line;
-            }else if(p.start>now)return (first.isEmpty()?"Danach   ":first+"\nDanach   ")+line;
+            }else if(p.start>now)return (first.isEmpty()?Labels.get(R.string.nw_next):first+Labels.get(R.string.nw_next_alt))+line;
         }
         return first;
     }

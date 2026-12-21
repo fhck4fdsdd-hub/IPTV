@@ -123,7 +123,7 @@ final class LiveStage extends FrameLayout {
     private void choose(View row,Content item){
         cancelTune();
         if(session!=null && item==session.item()){expand();return;}
-        if(!Network.webUrl(item.url)){host.toast("Keine gültige Stream-Adresse vorhanden.");return;}
+        if(!Network.webUrl(item.url)){host.toast(Labels.get(R.string.nw_no_valid_stream_address));return;}
         host.locks.allow(item,()->{
             if(!row.isAttachedToWindow() || !isShown())return;
             if(session==null)begin(row,item);

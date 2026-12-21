@@ -47,8 +47,8 @@ final class Provider {
         if(!status.isEmpty()&&!status.equalsIgnoreCase("Active"))throw new IOException("Das Anbieterkonto ist nicht aktiv.");
         Content.Catalog c=new Content.Catalog();
         loadKind(c,Content.Kind.LIVE,"get_live_categories","get_live_streams","stream_id",session,"Live-TV");
-        loadKind(c,Content.Kind.MOVIE,"get_vod_categories","get_vod_streams","stream_id",session,"Filme");
-        loadKind(c,Content.Kind.SERIES,"get_series_categories","get_series","series_id",session,"Serien");
+        loadKind(c,Content.Kind.MOVIE,"get_vod_categories","get_vod_streams","stream_id",session,Labels.display("Filme"));
+        loadKind(c,Content.Kind.SERIES,"get_series_categories","get_series","series_id",session,Labels.display("Serien"));
         session.check();
         if(c.items.isEmpty()&&!c.warnings.isEmpty())throw new IOException("Der Anbieter konnte keine Inhalte laden. "+c.warnings.get(0));
         return c;
@@ -97,7 +97,7 @@ final class Provider {
                 }
                 json.endArray();
             }
-        } catch(Exception e) {session.check();c.warnings.add(label+": "+Network.errorMessage(e));}
+        } catch(Exception e) {session.check();c.warnings.add(label+": "+Labels.error(e));}
     }
     JSONArray array(String action) throws Exception { return new JSONArray(Network.text(api(action),50*1024*1024)); }
     static String str(JSONObject obj,String k) { if(obj==null||obj.isNull(k)) return ""; String s=obj.optString(k,""); return "null".equalsIgnoreCase(s)?"":s; }

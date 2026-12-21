@@ -70,7 +70,7 @@ final class Playback extends FrameLayout {
         LayoutParams frame=(LayoutParams)controls.getLayoutParams();
         frame.bottomMargin=dp(55);controls.setLayoutParams(frame);
         LinearLayout dock=new LinearLayout(a);dock.setGravity(Gravity.CENTER);
-        String[] actions={"Bildformat","Tonspur","Untertitel"};
+        String[] actions={Labels.get(R.string.nw_aspect_ratio),Labels.get(R.string.nw_audio),Labels.get(R.string.nw_subtitles)};
         for(int i=0;i<actions.length;i++){
             int action=i;
             TextView quick=button(actions[i],()->options.quick(player,action));
@@ -78,7 +78,7 @@ final class Playback extends FrameLayout {
             LinearLayout.LayoutParams slot=new LinearLayout.LayoutParams(-2,dp(42));
             slot.setMargins(dp(3),0,dp(3),0);dock.addView(quick,slot);
         }
-        TextView stats=button(item().kind==Content.Kind.LIVE?"Zeitversatz":"Info",this::streamInfo);
+        TextView stats=button(item().kind==Content.Kind.LIVE?Labels.get(R.string.nw_timeshift):"Info",this::streamInfo);
         stats.setTextSize(14);stats.setPadding(dp(10),0,dp(10),0);dock.addView(stats,-2,dp(42));
         android.widget.HorizontalScrollView rail=new android.widget.HorizontalScrollView(a);
         rail.setFillViewport(true);rail.setHorizontalScrollBarEnabled(false);rail.addView(dock);
@@ -92,7 +92,7 @@ final class Playback extends FrameLayout {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(14),dp(14),dp(14),dp(30));
         bar.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xf4090909,0x990a0a0a,0x000a0a0a}));
-        TextView leave=button("‹",back);leave.setContentDescription("Zurück");bar.addView(leave);
+        TextView leave=button("‹",back);leave.setContentDescription(Labels.get(R.string.nw_back));bar.addView(leave);
         title=new TextView(a);
         title.setTextColor(Color.WHITE);
         title.setTextSize(19);title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -117,7 +117,7 @@ final class Playback extends FrameLayout {
         gap.setMargins(dp(6),0,dp(6),0);
         bar.addView(next,gap);
         TextView settings=button("⚙",()->options.open(player,this::externalPlayer,this::showQueue,isEpisode()?this::markers:null));
-        settings.setTag("player:settings");settings.setContentDescription("Einstellungen für Bild, Ton und Untertitel");
+        settings.setTag("player:settings");settings.setContentDescription(Labels.get(R.string.nw_video_audio_and_subtitle_settings));
         bar.addView(settings);
         chrome.addView(bar,new LayoutParams(-1,-2,Gravity.TOP));
         suggestion=button("",this::acceptSuggestion);
@@ -130,7 +130,7 @@ final class Playback extends FrameLayout {
         corner.setMargins(dp(14),0,dp(22),dp(138));addView(suggestion,corner);
         spinner=new Intro(a,false);
         addView(spinner,new LayoutParams(dp(56),dp(56),Gravity.CENTER));
-        retry=button("Stream nicht verfügbar · Erneut versuchen",()->start(position,true));
+        retry=button(Labels.get(R.string.nw_stream_unavailable_try_again),()->start(position,true));
         addView(retry,new LayoutParams(-2,-2,Gravity.CENTER));
         retry.setVisibility(GONE);
         chrome.setVisibility(GONE);
@@ -152,20 +152,20 @@ final class Playback extends FrameLayout {
     private void streamInfo(){
         if(player==null)return;
         androidx.media3.common.Format format=player.getVideoFormat();
-        String quality=format==null||format.width<=0?"Bildformat unbekannt":format.width+" × "+format.height+
+        String quality=format==null||format.width<=0?Labels.get(R.string.nw_unknown_video_format):format.width+" × "+format.height+
             (format.frameRate>0?String.format(java.util.Locale.GERMANY,"   ·   %.2f fps",format.frameRate):"");
         long position=player.getCurrentPosition(),duration=player.getDuration();
         if(player.isCurrentMediaItemLive()&&player.isCurrentMediaItemSeekable()){
-            String[] options={"30 Sekunden zurück","10 Sekunden vor","Zur Live-Position"};
-            new AlertDialog.Builder(host).setTitle(quality+" · Zeitversatz")
+            String[] options={Labels.get(R.string.nw_back_30_seconds),Labels.get(R.string.nw_forward_10_seconds),Labels.get(R.string.nw_go_live)};
+            new AlertDialog.Builder(host).setTitle(quality+Labels.get(R.string.nw_timeshift_alt))
                 .setItems(options,(d,n)->{
                     if(player==null)return;
                     if(n==2){player.seekToDefaultPosition();player.play();}
                     else player.seekTo(Math.max(0,player.getCurrentPosition()+(n==0?-30000:10000)));
-                }).setNegativeButton("Zurück",null).show();
+                }).setNegativeButton(Labels.get(R.string.nw_back),null).show();
         }else{
-            String info=item().kind==Content.Kind.LIVE?"Kein spulbares Live-Fenster vom Anbieter.":
-                duration>position?"Voraussichtliches Ende bei normaler Geschwindigkeit · "+AppTime.clock(System.currentTimeMillis()+duration-position):"Laufzeit nicht verfügbar";
+            String info=item().kind==Content.Kind.LIVE?Labels.get(R.string.nw_this_stream_has_no_seekable_live_window):
+                duration>position?Labels.get(R.string.nw_estimated_end_at_normal_speed)+AppTime.clock(System.currentTimeMillis()+duration-position):Labels.get(R.string.nw_duration_unavailable);
             new AlertDialog.Builder(host).setTitle(quality).setMessage(info).setPositiveButton("OK",null).show();
         }
     }
@@ -339,7 +339,7 @@ final class Playback extends FrameLayout {
         Content content=item();
         title.setText(content.title);
         if(content.kind==Content.Kind.LIVE)programTitle(content.group);
-        else subtitle.setText(content.kind==Content.Kind.EPISODE?"SERIE   ·   "+content.group:"FILM   ·   "+content.group);
+        else subtitle.setText(content.kind==Content.Kind.EPISODE?Labels.get(R.string.nw_series_alt_alt)+content.group:Labels.get(R.string.nw_movie_alt)+content.group);
         updateNavigation();
         marks=new EpisodeMarks();
         player.setMediaItem(MediaItem.fromUri(content.url));
@@ -378,16 +378,16 @@ final class Playback extends FrameLayout {
         prev.setVisibility(index>0?VISIBLE:GONE);
         next.setVisibility(index+1<queue.size()?VISIBLE:GONE);
         boolean compact=getResources().getConfiguration().screenWidthDp<570;
-        prev.setText(episode?(compact?"‹ Zurück":"‹  Vorherige Folge"):"‹");
-        next.setText(episode?"Nächste Folge  ›":"›");
+        prev.setText(episode?(compact?Labels.get(R.string.nw_back_alt):Labels.get(R.string.nw_previous_episode)):"‹");
+        next.setText(episode?Labels.get(R.string.nw_next_episode):"›");
         if(episode){
             for(TextView b:new TextView[]{prev,next}){
                 b.setSingleLine();b.setTextSize(compact?13:15);
                 b.setPadding(dp(compact?7:13),dp(8),dp(compact?7:13),dp(8));
             }
         }
-        prev.setContentDescription(episode?"Vorherige Folge":"Vorheriger Sender");
-        next.setContentDescription(episode?"Nächste Folge":"Nächster Sender");
+        prev.setContentDescription(episode?Labels.get(R.string.nw_previous_episode_alt):Labels.get(R.string.nw_previous_channel_alt));
+        next.setContentDescription(episode?Labels.get(R.string.nw_next_episode_alt):Labels.get(R.string.nw_next_channel_alt));
     }
     private boolean isEpisode(){return item().kind==Content.Kind.EPISODE;}
     private long runtime(){
@@ -408,24 +408,24 @@ final class Playback extends FrameLayout {
         String from=store.key("introFrom_",seriesKey),to=store.key("introTo_",seriesKey);
         long duration=runtime(),learned=marker("creditsLeft_");
         String creditsKey=store.key("creditsLeft_",seriesKey);
-        new AlertDialog.Builder(host).setTitle("Intro und Abspann")
-            .setItems(new String[]{"Intro beginnt bei "+time(at),"Intro endet bei "+time(at),"Intro zurücksetzen  ·  "+time(start)+" – "+time(end),
-                "Abspann beginnt bei "+time(at),"Abspann zurücksetzen"+(learned>0?"  ·  "+time(learned)+" Restzeit":"")},(d,n)->{
+        new AlertDialog.Builder(host).setTitle(Labels.get(R.string.nw_intro_and_credits))
+            .setItems(new String[]{Labels.get(R.string.nw_intro_starts_at)+time(at),Labels.get(R.string.nw_intro_ends_at)+time(at),Labels.get(R.string.nw_reset_intro)+time(start)+" – "+time(end),
+                Labels.get(R.string.nw_credits_start_at)+time(at),Labels.get(R.string.nw_reset_credits)+(learned>0?"  ·  "+time(learned)+Labels.get(R.string.nw_remaining_alt):"")},(d,n)->{
                 android.content.SharedPreferences.Editor edit=store.p.edit();
                 if(n==0){edit.putLong(from,at);if(at>=end)edit.remove(to);}
                 else if(n==1){
-                    if(at<=start){Toast.makeText(host,"Das Ende muss nach dem Anfang liegen.",Toast.LENGTH_SHORT).show();return;}
+                    if(at<=start){Toast.makeText(host,Labels.get(R.string.nw_the_end_must_be_after_the_start),Toast.LENGTH_SHORT).show();return;}
                     edit.putLong(to,at);
                 }else if(n==2)edit.remove(from).remove(to);
                 else if(n==3){
                     if(duration<=at || at<duration-duration/4){
-                        Toast.makeText(host,"Bitte im letzten Viertel der Folge markieren.",Toast.LENGTH_LONG).show();return;
+                        Toast.makeText(host,Labels.get(R.string.nw_set_this_in_the_final_quarter_of),Toast.LENGTH_LONG).show();return;
                     }
                     edit.putLong(creditsKey,duration-at);
                 }else edit.remove(creditsKey);
                 edit.apply();
-                Toast.makeText(host,n==2||n==4?"Marken entfernt":"Für dieses Profil und diese Serie gespeichert",Toast.LENGTH_SHORT).show();
-            }).setNegativeButton("Schließen",null).show();
+                Toast.makeText(host,n==2||n==4?Labels.get(R.string.nw_markers_removed):Labels.get(R.string.nw_saved_for_this_profile_and_series),Toast.LENGTH_SHORT).show();
+            }).setNegativeButton(Labels.get(R.string.nw_close),null).show();
     }
     static int actionAt(long pos,long duration,long from,long to,boolean next){
         return actionAt(pos,duration,from,to,next,0,0);
@@ -471,7 +471,7 @@ final class Playback extends FrameLayout {
             int action=actionNow();
             if(action==0)suggestion.setVisibility(GONE);
             else{
-                suggestion.setText(action==1?"Intro überspringen  ›":"Nächste Folge  ›");
+                suggestion.setText(action==1?Labels.get(R.string.nw_skip_intro):Labels.get(R.string.nw_next_episode));
                 if(suggestion.getVisibility()!=VISIBLE){
                     suggestion.setVisibility(VISIBLE);suggestion.setAlpha(0f);suggestion.setTranslationY(dp(8));
                     suggestion.animate().alpha(1).translationY(0).setDuration(180).start();
@@ -495,23 +495,23 @@ final class Playback extends FrameLayout {
         String[] names=new String[queue.size()];
         for(int n=0;n<names.length;n++)names[n]=queue.get(n).title;
         AlertDialog choices=new AlertDialog.Builder(host)
-            .setTitle(item().kind==Content.Kind.LIVE?"Sender":"Wiedergabeliste")
+            .setTitle(item().kind==Content.Kind.LIVE?Labels.get(R.string.nw_channels_alt_alt):Labels.get(R.string.nw_playlist))
             .setSingleChoiceItems(names,index,(dialog,n)->{dialog.dismiss();switchItem(n);})
-            .setNegativeButton("Schließen",null).show();
+            .setNegativeButton(Labels.get(R.string.nw_close),null).show();
         choices.getListView().setSelection(index);
     }
     private void externalPlayer(){
         if(queue==null||queue.isEmpty()||!Network.permitted(queue.get(index).url))return;
         Content item=queue.get(index);
-        new AlertDialog.Builder(host).setTitle("Externen Videoplayer verwenden?")
-            .setMessage("Die Stream-Adresse kann Anbieter-Zugangsdaten enthalten. Nur an eine vertrauenswürdige, auf deinem Gerät installierte Player-App weitergeben. Der Fortschritt im externen Player wird nicht in NightWave gespeichert.")
-            .setNegativeButton("Abbrechen",null).setPositiveButton("Player auswählen",(d,w)->{
+        new AlertDialog.Builder(host).setTitle(Labels.get(R.string.nw_use_external_video_player))
+            .setMessage(Labels.get(R.string.nw_the_stream_address_may_contain_your_provider))
+            .setNegativeButton(Labels.get(R.string.nw_cancel),null).setPositiveButton(Labels.get(R.string.nw_select_player),(d,w)->{
                 try{
                     saveProgress();
                     if(player!=null){player.pause();}
                     Intent play=new Intent(Intent.ACTION_VIEW);play.setDataAndType(Uri.parse(item.url),"video/*");
-                    host.startActivity(Intent.createChooser(play,"Videoplayer auswählen"));
-                }catch(Exception e){Toast.makeText(host,"Kein kompatibler externer Videoplayer verfügbar.",Toast.LENGTH_LONG).show();}
+                    host.startActivity(Intent.createChooser(play,Labels.get(R.string.nw_choose_video_player)));
+                }catch(Exception e){Toast.makeText(host,Labels.get(R.string.nw_no_compatible_external_video_player_available),Toast.LENGTH_LONG).show();}
             }).show();
     }
     private void saveProgress() {

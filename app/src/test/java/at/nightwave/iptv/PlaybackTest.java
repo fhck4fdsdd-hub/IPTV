@@ -11,7 +11,7 @@ import org.robolectric.android.controller.ActivityController;
 import static org.junit.Assert.*;
 
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk=34)
+@Config(sdk=34,qualifiers="de")
 public class PlaybackTest {
     @Test @Config(qualifiers="television")
     public void tvLauncherUsesWideIconsAndBanner(){
@@ -73,7 +73,7 @@ public class PlaybackTest {
         assertTrue(stage.back());assertNull(video.getPlayer());
         assertFalse(stage.back());
     }
-    @Test @Config(qualifiers="w960dp-h540dp-land-television")
+    @Test @Config(qualifiers="de-w960dp-h540dp-land-television")
     public void previewFollowsFocusAndKeepsPlayer(){
         first.requestFocus();first.performClick();layoutStage();
         PlayerView old=stage.findViewById(R.id.video);
@@ -666,6 +666,11 @@ public class PlaybackTest {
         assertTrue(Network.permitted("https://example.org/a"));
         assertFalse(Network.permitted("file:///data/example"));
         Preferences.http(a,true);assertTrue(Network.permitted("http://example.org/a"));
+        assertTrue(new Store(a).p.getBoolean("http",false));
+        a.device().edit().putString("slot","account2").apply();
+        assertFalse(new Store(a).p.getBoolean("http",false));
+        assertFalse(Network.permitted("http://example.org/a",false));
+        a.device().edit().remove("slot").apply();
         Preferences.http(a,false);
     }
     @Test public void purgeOnlyRemovesCurrentSourcesTimers()throws Exception{
@@ -729,5 +734,21 @@ public class PlaybackTest {
             +"{homeAway:'home',score:'1',team:{displayName:'Chelsea'}}]}]}]}";
         Fixtures f=Fixtures.football(data,AppTime.zone()).get(0);
         assertTrue(f.live);assertTrue(f.score.contains("1:2"));assertTrue(Fixtures.match(f.home,"FC Chelsea vs Villa"));
+    }
+
+    @Test public void sportsCalendarDefaultsOnAndKeepsExplicitOptOut(){
+        MainActivity a=controller.get();
+        a.device().edit().remove("sports").apply();
+        assertTrue(Preferences.row(a,0));
+        a.device().edit().putBoolean("sports",false).apply();
+        assertFalse(Preferences.row(a,0));
+        a.device().edit().putBoolean("sports",true).apply();
+        assertTrue(Preferences.row(a,0));
+    }
+    @Test @Config(qualifiers="en") public void englishUsesSameNavigationKeys(){
+        assertEquals("Home",Labels.display("Aktuelles"));
+        assertEquals("Movies",Labels.display("Filme"));
+        assertEquals("Sports calendar",Labels.get(R.string.nw_sports_calendar));
+        assertEquals("My provider",Labels.display("My provider"));
     }
 }

@@ -38,7 +38,7 @@ final class ChannelLock {
     }
     void allow(Content c,Runnable play,Runnable cancel){
         if(!locked(c)){play.run();return;}
-        ask("Gesperrter Sender",null,false,play,cancel);
+        ask(Labels.get(R.string.nw_locked_channel),null,false,play,cancel);
     }
     void toggle(Content c,boolean group,Runnable refresh){
         boolean remove=marked(c,group);
@@ -47,22 +47,22 @@ final class ChannelLock {
             refresh.run();
         };
         if(!prefs.contains("hash"))create(save);
-        else ask(remove?"Sperre aufheben":"Sperre einrichten",null,false,save,()->{});
+        else ask(remove?Labels.get(R.string.nw_unlock):Labels.get(R.string.nw_lock),null,false,save,()->{});
     }
     void manage(Runnable refresh){
         if(!prefs.contains("hash")){create(refresh);return;}
-        ask("Senderschutz",null,false,()->new AlertDialog.Builder(host)
-            .setTitle("Senderschutz")
-            .setItems(new String[]{"PIN ändern","Alle Sperren und PIN entfernen"},(d,i)->{
+        ask(Labels.get(R.string.nw_channel_lock),null,false,()->new AlertDialog.Builder(host)
+            .setTitle(Labels.get(R.string.nw_channel_lock))
+            .setItems(new String[]{Labels.get(R.string.nw_change_pin),Labels.get(R.string.nw_remove_all_locks_and_pin)},(d,i)->{
                 if(i==0)create(refresh);
-                else new AlertDialog.Builder(host).setTitle("Alle Sendersperren entfernen?")
-                    .setNegativeButton("Abbrechen",null).setPositiveButton("Entfernen",(dialog,w)->{
+                else new AlertDialog.Builder(host).setTitle(Labels.get(R.string.nw_remove_all_channel_locks))
+                    .setNegativeButton(Labels.get(R.string.nw_cancel),null).setPositiveButton(Labels.get(R.string.nw_remove),(dialog,w)->{
                         prefs.edit().clear().apply();refresh.run();
                     }).show();
             }).show(),()->{});
     }
     private void create(Runnable done){
-        ask("Neue PIN · 4 bis 8 Ziffern",null,true,done,()->{});
+        ask(Labels.get(R.string.nw_new_pin_4_to_8_digits),null,true,done,()->{});
     }
     void dismiss(){if(prompt!=null)prompt.dismiss();}
     private static byte[] derive(char[] pin,byte[] salt)throws Exception{
@@ -79,9 +79,9 @@ final class ChannelLock {
         field.setSaveEnabled(false);field.setGravity(Gravity.CENTER);field.setTextSize(24);
         field.setHint("PIN");
         AlertDialog.Builder builder=new AlertDialog.Builder(host).setTitle(title).setView(field)
-            .setPositiveButton("OK",null).setNegativeButton("Abbrechen",(d,w)->cancel.run())
+            .setPositiveButton("OK",null).setNegativeButton(Labels.get(R.string.nw_cancel),(d,w)->cancel.run())
             .setOnCancelListener(d->cancel.run());
-        if(setting && confirm==null)builder.setMessage("Diese PIN gilt für alle gesperrten Sender auf diesem Gerät. Es gibt keine Wiederherstellung.");
+        if(setting && confirm==null)builder.setMessage(Labels.get(R.string.nw_this_pin_applies_to_all_locked_channels));
         AlertDialog dialog=builder.create();prompt=dialog;
         dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         dialog.setOnDismissListener(d->{
@@ -93,15 +93,15 @@ final class ChannelLock {
         Button ok=dialog.getButton(AlertDialog.BUTTON_POSITIVE);
         ok.setOnClickListener(v->{
             long wait=prefs.getLong("blocked",0)-System.currentTimeMillis();
-            if(wait>0){field.setError("Bitte "+(wait/1000+1)+" Sekunden warten");return;}
+            if(wait>0){field.setError(Labels.get(R.string.nw_wait)+(wait/1000+1)+Labels.get(R.string.nw_seconds));return;}
             int n=field.length();
-            if(n<4){field.setError("Mindestens vier Ziffern");return;}
+            if(n<4){field.setError(Labels.get(R.string.nw_at_least_four_digits));return;}
             char[] pin=new char[n];field.getText().getChars(0,n,pin,0);field.setText("");
             if(setting && confirm==null){
-                dialog.dismiss();ask("PIN bestätigen",pin,true,yes,cancel);return;
+                dialog.dismiss();ask(Labels.get(R.string.nw_confirm_pin),pin,true,yes,cancel);return;
             }
             if(setting && !Arrays.equals(pin,confirm)){
-                Arrays.fill(pin,'\0');field.setError("PIN stimmt nicht überein");return;
+                Arrays.fill(pin,'\0');field.setError(Labels.get(R.string.nw_pin_mismatch));return;
             }
             ok.setEnabled(false);field.setEnabled(false);
             crypto.execute(()->{
@@ -123,13 +123,13 @@ final class ChannelLock {
                             boolean block=count>=5;
                             prefs.edit().putInt("attempts",block?0:count).putLong("blocked",block?System.currentTimeMillis()+30000:0).apply();
                             ok.setEnabled(true);field.setEnabled(true);field.requestFocus();
-                            field.setError(block?"30 Sekunden gesperrt":"Falsche PIN");
+                            field.setError(block?Labels.get(R.string.nw_locked_for_30_seconds):Labels.get(R.string.nw_wrong_pin));
                         }
                     });
                 }catch(Exception e){
                     host.runOnUiThread(()->{
                         if(dialog.isShowing()){
-                            dialog.cancel();Toast.makeText(host,"PIN-Prüfung nicht verfügbar",Toast.LENGTH_LONG).show();
+                            dialog.cancel();Toast.makeText(host,Labels.get(R.string.nw_pin_verification_unavailable),Toast.LENGTH_LONG).show();
                         }
                     });
                 }finally{Arrays.fill(pin,'\0');}

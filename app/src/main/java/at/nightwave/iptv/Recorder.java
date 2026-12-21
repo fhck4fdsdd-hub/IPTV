@@ -55,22 +55,24 @@ public final class Recorder extends Service {
         }
         JSONObject job=read(this,id);
         if(!PLAN.equals(job.optString("status"))){if(active==null)stopSelf();return START_NOT_STICKY;}
-        if(active!=null){state(this,id,"Bereits eine Aufnahme aktiv");return START_NOT_STICKY;}
+        if(active!=null){state(this,id,Labels.get(R.string.nw_a_recording_is_already_in_progress));return START_NOT_STICKY;}
         long remaining=Math.min(MAX,job.optLong("end")-System.currentTimeMillis());
-        if(remaining<=0){state(this,id,"Verpasst");stopSelf();return START_NOT_STICKY;}
+        if(remaining<=0){state(this,id,Labels.get(R.string.nw_missed));stopSelf();return START_NOT_STICKY;}
         NotificationManager manager=getSystemService(NotificationManager.class);
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL,"TV-Aufnahmen",NotificationManager.IMPORTANCE_LOW));
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL,Labels.get(R.string.nw_tv_recordings),NotificationManager.IMPORTANCE_LOW));
         PendingIntent stop=PendingIntent.getService(this,0,intent(this,id).setAction("stop"),PendingIntent.FLAG_IMMUTABLE);
         Notification notification=new Notification.Builder(this,CHANNEL)
-            .setSmallIcon(android.R.drawable.presence_video_online).setContentTitle("NightWave · Aufnahme")
-            .setContentText("TV-Aufnahme läuft").setOngoing(true)
-            .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,"Beenden",stop).build()).build();
+            .setSmallIcon(android.R.drawable.presence_video_online).setContentTitle(Labels.get(R.string.nw_nightwave_recording))
+            .setContentText(Labels.get(R.string.nw_recording_tv)).setOngoing(true)
+            .addAction(new Notification.Action.Builder(android.R.drawable.ic_media_pause,Labels.get(R.string.nw_stop),stop).build()).build();
         try{
             startForeground(81,notification);
             wake=getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"NightWave:Record");
             wake.acquire(remaining+30000);
-        }catch(RuntimeException refused){state(this,id,"Start nicht möglich");stopSelf();return START_NOT_STICKY;}
-        active=id;capture=new Capture();stopped=false;state(this,id,RUNNING);
+        }catch(RuntimeException refused){state(this,id,Labels.get(R.string.nw_could_not_start));stopSelf();return START_NOT_STICKY;}
+        active=id;capture=new Capture();
+        capture.session.http=getSharedPreferences(job.optString("slot","nightwave"),0).getBoolean("http",false);
+        stopped=false;state(this,id,RUNNING);
         deadline=this::halt;timer.postDelayed(deadline,remaining);
         transfer=new Thread(()->{
             File destination=file(this,id);
@@ -83,10 +85,10 @@ public final class Recorder extends Service {
             if(!db(this).contains(id))destination.delete();
             timer.post(()->{
                 if(!id.equals(active))return;
-                String status=destination.length()<376?"Fehler · Stream oder Speicher prüfen":
-                    error && !stopped?"Teilaufnahme":DONE;
+                String status=destination.length()<376?Labels.get(R.string.nw_error_check_stream_or_storage):
+                    error && !stopped?Labels.get(R.string.nw_partial_recording):DONE;
                 state(this,id,status);
-                Toast.makeText(this,"Aufnahme · "+status,Toast.LENGTH_LONG).show();
+                Toast.makeText(this,Labels.get(R.string.nw_recording_alt)+status,Toast.LENGTH_LONG).show();
                 timer.removeCallbacks(deadline);
                 active=null;transfer=null;
                 if(wake.isHeld())wake.release();
@@ -104,7 +106,7 @@ public final class Recorder extends Service {
     @Override public void onDestroy(){
         halt();timer.removeCallbacksAndMessages(null);
         if(wake!=null && wake.isHeld())wake.release();
-        if(active!=null)state(this,active,"Unterbrochen");
+        if(active!=null)state(this,active,Labels.get(R.string.nw_interrupted));
         active=null;super.onDestroy();
     }
 }
